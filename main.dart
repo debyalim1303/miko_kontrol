@@ -56,7 +56,11 @@ class _HomePageState extends State<HomePage> {
     final auth = base64Encode(utf8.encode('${userCtrl.text.trim()}:${passCtrl.text}'));
     req.headers.set(HttpHeaders.authorizationHeader, 'Basic $auth');
     req.headers.contentType = ContentType.json;
-    if (body != null) req.write(jsonEncode(body));
+        if (body != null) {
+      final bytes = utf8.encode(jsonEncode(body));
+      req.contentLength = bytes.length;
+      req.add(bytes);
+    }
     final res = await req.close();
     final text = await res.transform(utf8.decoder).join();
     client.close();
