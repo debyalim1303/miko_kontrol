@@ -1,3 +1,6 @@
+
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,97 +30,207 @@ class _HomePageState extends State<HomePage> {
   final ipCtrl = TextEditingController(text: '103.76.109.143');
   final portCtrl = TextEditingController(text: '88');
   final userCtrl = TextEditingController(text: 'app');
-  String status = 'Belum connect';
+  final passCtrl = TextEditingController();
+  final searchCtrl = TextEditingController();
+  final modemPortCtrl = TextEditingController(text: '80');
+
   bool loading = false;
-  bool online = false;
+  String status = 'Isi password lalu tekan CONNECT';
+  Map<String, dynamic>? resource;
+  List<dynamic> active = [];
+  List<dynamic> secrets = [];
+  Map<String, int> putusCount = {};
+  String? remoteId;
+  String? remoteUser;
+  Timer? remoteTimer;
 
   String get host => ipCtrl.text.trim().split(':').first;
-  int get port => int.tryParse(portCtrl.text.trim()) ?? 80;
+  int get port => int.tryParse(portCtrl.text.trim()) ?? 88;
+
+  Future<dynamic> api(String method, String path, [Map<String, dynamic>? body]) async {
+    final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 10);
+    final uri = Uri.parse('http://$host:$port/rest/$path');
+    final req = await client.openUrl(method, uri);
+    final auth = base64Encode(utf8.encode('${userCtrl.text.trim()}:${passCtrl.text}'));
+    req.headers.set(HttpHeaders.authorizationHeader, 'Basic $auth');
+    req.headers.contentType = ContentType.json;
+    if (body != null) req.write(jsonEncode(body));
+    final res = await req.close();
+    final text = await res.transform(utf8.decoder).join();
+    client.close();
+    if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
+    if (text.isEmpty) return null;
+    return jsonDecode(text);
+  }
 
   Future<void> connect() async {
-    setState(() { loading = true; status = 'Mengecek MikroTik...'; });
+    setState(() { loading = true; status = 'Mengambil data MikroTik...'; });
     try {
-      final socket = await Socket.connect(
-        host, port,
-        timeout: const Duration(seconds: 5),
-      );
-      socket.destroy();
-      setState(() { online = true; status = 'MikroTik ONLINE'; });
+      final r = await api('GET', 'system/resource');
+      final a = await api('GET', 'ppp/active');
+      final s = await api('GET', 'ppp/secret');
+      Map<String, int> counts = {};
+      try {
+        final logs = await api('GET', 'log?.proplist=time,topics,message');
+        if (logs is List) {
+          for (final l in logs) {
+            final msg = (l['message'] ?? '').toString().toLowerCase();
+            if (msg.contains('disconnected') || msg.contains('terminating')) {
+              for (final c in (s as List)) {
+                final name = (c['name'] ?? '').toString();
+                if (name.isNotEmpty && msg.contains(name.toLowerCase())) {
+                  counts[name] = (counts[name] ?? 0) + 1;
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+      setState(() {
+        resource = r;
+        active = a is List ? a : [];
+        secrets = s is List ? s : [];
+        putusCount = counts;
+        status = 'Terhubung ke MikroTik';
+      });
     } catch (e) {
-      setState(() { online = false; status = 'Tidak bisa connect. Cek IP / Port'; });
+      setState(() => status = 'Gagal connect. Cek password / IP / port');
     }
     setState(() => loading = false);
   }
 
-  Future<void> openWebFig() async {
-    final url = Uri.parse('http://$host:$port');
-    await launchUrl(url, mode: LaunchMode.externalApplication);
+  List<dynamic> get inactive {
+    final activeNames = active.map((e) => e['name'].toString()).toSet();
+    return secrets.where((e) =>
+        e['disabled'] != 'true' && !activeNames.contains(e['name'].toString())).toList();
+  }
+
+  bool cocok(String name) =>
+      name.toLowerCase().contains(searchCtrl.text.trim().toLowerCase());
+
+  Future<void> hapusRemote() async {
+    remoteTimer?.cancel();
+    if (remoteId != null) {
+      try { await api('DELETE', 'ip/firewall/nat/$remoteId'); } catch (_) {}
+    }
+    setState(() { remoteId = null; remoteUser = null; });
+  }
+
+  Future<void> remoteModem(dynamic pelanggan) async {
+    await hapusRemote();
+    setState(() => loading = true);
+    try {
+      final hasil = await api('PUT', 'ip/firewall/nat', {
+        'chain': 'dstnat',
+        'action': 'dst-nat',
+        'protocol': 'tcp',
+        'dst-address': host,
+        'dst-port': '18080',
+        'to-addresses': pelanggan['address'].toString(),
+        'to-ports': modemPortCtrl.text.trim(),
+        'comment': 'MIKO-REMOTE-${pelanggan['name']}',
+      });
+      setState(() {
+        remoteId = hasil['.id'].toString();
+        remoteUser = pelanggan['name'].toString();
+      });
+      remoteTimer = Timer(const Duration(minutes: 10), hapusRemote);
+      await launchUrl(Uri.parse('http://$host:18080'),
+          mode: LaunchMode.externalApplication);
+    } catch (e) {
+      setState(() => status = 'Gagal bikin NAT remote');
+    }
+    setState(() => loading = false);
+  }
+
+  String gb(dynamic bytes) {
+    final v = double.tryParse(bytes.toString()) ?? 0;
+    return (v / 1000000000).toStringAsFixed(1);
   }
 
   @override
   Widget build(BuildContext context) {
+    final cpu = resource?['cpu-load'] ?? '-';
+    final ramPersen = resource == null ? 0.0 :
+        1 - (double.parse(resource!['free-memory']) / double.parse(resource!['total-memory']));
     return Scaffold(
       appBar: AppBar(title: const Text('Miko Kontrol')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(
-              online ? Icons.router : Icons.router_outlined,
-              size: 80,
-              color: online ? Colors.green : Colors.grey,
-            ),
-            const SizedBox(height: 10),
-            Text(status, textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 30),
-            Row(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(flex: 3, child: TextField(controller: ipCtrl,
+              decoration: const InputDecoration(labelText: 'IP MikroTik', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: portCtrl, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Port', border: OutlineInputBorder()))),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: TextField(controller: userCtrl,
+              decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: passCtrl, obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()))),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: loading ? null : connect,
+              child: Text(loading ? 'Loading...' : 'CONNECT / REFRESH')),
+          if (resource != null) ...[
+            const SizedBox(height: 16),
+            Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: ipCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'IP Publik MikroTik',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 1,
-                  child: TextField(
-                    controller: portCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Port',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
+                Text('CPU: $cpu%', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                LinearProgressIndicator(value: (double.tryParse(cpu.toString()) ?? 0) / 100),
+                const SizedBox(height: 12),
+                Text('RAM terpakai: ${(ramPersen * 100).toStringAsFixed(0)}%  '
+                    '(bebas ${gb(resource!['free-memory'])} GB dari ${gb(resource!['total-memory'])} GB)'),
+                LinearProgressIndicator(value: ramPersen),
+                const SizedBox(height: 8),
+                Text('Uptime: ${resource!['uptime']}   Versi: ${resource!['version']}'),
               ],
-            ),
-            const SizedBox(height: 15),
-            TextField(
-              controller: userCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Username MikroTik',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 25),
-            FilledButton(
-              onPressed: loading ? null : connect,
-              child: Text(loading ? 'Loading...' : 'CONNECT'),
-            ),
+            ))),
+            if (remoteId != null)
+              Card(color: Colors.orange.shade100, child: ListTile(
+                title: Text('Remote aktif: $remoteUser'),
+                subtitle: const Text('NAT otomatis terhapus dalam 10 menit'),
+                trailing: FilledButton(onPressed: hapusRemote, child: const Text('Selesai Remote')),
+              )),
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: openWebFig,
-              child: const Text('BUKA WEBFIG MIKROTIK'),
-            ),
+            Row(children: [
+              Expanded(flex: 3, child: TextField(controller: searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Cari pelanggan', border: OutlineInputBorder()))),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: modemPortCtrl, keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Port modem', border: OutlineInputBorder()))),
+            ]),
+            const SizedBox(height: 16),
+            Text('PPPoE Aktif (${active.length})',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green)),
+            ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
+                  leading: const Icon(Icons.circle, color: Colors.green, size: 14),
+                  title: Text(e['name'].toString()),
+                  subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n'
+                      'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                  trailing: FilledButton(
+                    onPressed: loading ? null : () => remoteModem(e),
+                    child: const Text('Remote')),
+                ))),
+            const SizedBox(height: 16),
+            Text('PPPoE Nonaktif (${inactive.length})',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red)),
+            ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
+                  leading: const Icon(Icons.circle, color: Colors.red, size: 14),
+                  title: Text(e['name'].toString()),
+                  subtitle: Text('Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                ))),
           ],
-        ),
+        ],
       ),
     );
   }
