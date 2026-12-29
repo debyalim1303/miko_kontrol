@@ -235,6 +235,18 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> remoteModem(dynamic pelanggan) async {
     await hapusRemote();
+    try {
+      final rules = await api('GET', 'ip/firewall/nat');
+      if (rules is List) {
+        for (final r in rules) {
+          if ((r['comment'] ?? '').toString().startsWith('MIKO-REMOTE')) {
+            try { await api('DELETE', 'ip/firewall/nat/${r['.id']}'); } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      final res = await api('PUT', 'ip/firewall/nat', {
     setState(() => loading = true);
     try {
       final hasil = await api('PUT', 'ip/firewall/nat', {
