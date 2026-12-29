@@ -24,29 +24,33 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final ipCtrl = TextEditingController(text: '192.168.88.1');
-  final userCtrl = TextEditingController(text: 'admin');
+  final ipCtrl = TextEditingController(text: '103.76.109.143');
+  final portCtrl = TextEditingController(text: '88');
+  final userCtrl = TextEditingController(text: 'app');
   String status = 'Belum connect';
   bool loading = false;
   bool online = false;
+
+  String get host => ipCtrl.text.trim().split(':').first;
+  int get port => int.tryParse(portCtrl.text.trim()) ?? 80;
 
   Future<void> connect() async {
     setState(() { loading = true; status = 'Mengecek MikroTik...'; });
     try {
       final socket = await Socket.connect(
-        ipCtrl.text.trim(), 80,
+        host, port,
         timeout: const Duration(seconds: 5),
       );
       socket.destroy();
       setState(() { online = true; status = 'MikroTik ONLINE'; });
     } catch (e) {
-      setState(() { online = false; status = 'Tidak bisa connect. Cek IP / internet'; });
+      setState(() { online = false; status = 'Tidak bisa connect. Cek IP / Port'; });
     }
     setState(() => loading = false);
   }
 
   Future<void> openWebFig() async {
-    final url = Uri.parse('http://${ipCtrl.text.trim()}');
+    final url = Uri.parse('http://$host:$port');
     await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
@@ -68,12 +72,31 @@ class _HomePageState extends State<HomePage> {
             Text(status, textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 30),
-            TextField(
-              controller: ipCtrl,
-              decoration: const InputDecoration(
-                labelText: 'IP Publik / IP MikroTik',
-                border: OutlineInputBorder(),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: ipCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'IP Publik MikroTik',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 1,
+                  child: TextField(
+                    controller: portCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Port',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 15),
             TextField(
