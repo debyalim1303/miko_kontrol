@@ -35,9 +35,6 @@ class _HomePageState extends State<HomePage> {
   final modemPortCtrl = TextEditingController(text: '80');
 
   List<Map<String, String>> servers = [
-    {'name': 'mustikalink', 'ip': '103.76.109.143', 'port': '88', 'user': 'kontrol', 'pass': '', 'saved': '1'},
-    {'name': 'cahaya.net', 'ip': '', 'port': '88', 'user': 'kontrol', 'pass': '', 'saved': '1'},
-    {'name': 'erfanet', 'ip': '', 'port': '88', 'user': 'kontrol', 'pass': '', 'saved': '1'},
   ];
   int selected = 0;
 
