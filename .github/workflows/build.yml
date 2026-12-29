@@ -1,0 +1,44 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Buat project Flutter
+        run: |
+          flutter create --org com.totoknet --project-name miko_kontrol temp_app
+          cp main.dart temp_app/lib/main.dart
+          cd temp_app
+          flutter pub add url_launcher
+
+      - name: Izin internet Android
+        run: |
+          cd temp_app
+          python3 - << 'PY'
+          import pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application android:usesCleartextTraffic="true"', 1)
+          p.write_text(s)
+          print(p.read_text())
+          PY
+
+      - name: Build APK
+        run: |
+          cd temp_app
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miko-kontrol-apk
+          path: temp_app/build/app/outputs/flutter-apk/app-release.apk
