@@ -241,7 +241,6 @@ class _HomePageState extends State<HomePage> {
         'chain': 'dstnat',
         'action': 'dst-nat',
         'protocol': 'tcp',
-        'dst-address': host,
         'dst-port': '18080',
         'to-addresses': pelanggan['address'].toString(),
         'to-ports': modemPortCtrl.text.trim(),
