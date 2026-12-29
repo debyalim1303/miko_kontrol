@@ -28,12 +28,14 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final ipCtrl = TextEditingController(text: '103.76.109.143');
   final portCtrl = TextEditingController(text: '88');
-  final userCtrl = TextEditingController(text: 'app');
+  final userCtrl = TextEditingController(text: 'kontrol');
   final passCtrl = TextEditingController();
   final searchCtrl = TextEditingController();
   final modemPortCtrl = TextEditingController(text: '80');
 
   bool loading = false;
+  bool showActive = false;
+  bool showInactive = false;
   String status = 'Isi password lalu tekan CONNECT';
   Map<String, dynamic>? resource;
   List<dynamic> active = [];
@@ -94,7 +96,7 @@ class _HomePageState extends State<HomePage> {
         status = 'Terhubung ke MikroTik';
       });
     } catch (e) {
-      setState(() => status = 'Gagal connect. Cek password / IP / port');
+      setState(() => status = 'Gagal: $e');
     }
     setState(() => loading = false);
   }
@@ -133,12 +135,13 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         remoteId = hasil['.id'].toString();
         remoteUser = pelanggan['name'].toString();
+        status = 'Remote aktif: $remoteUser';
       });
       remoteTimer = Timer(const Duration(minutes: 10), hapusRemote);
       await launchUrl(Uri.parse('http://$host:18080'),
           mode: LaunchMode.externalApplication);
     } catch (e) {
-      setState(() => status = 'Gagal bikin NAT remote');
+      setState(() => status = 'Gagal remote: $e');
     }
     setState(() => loading = false);
   }
@@ -148,11 +151,24 @@ class _HomePageState extends State<HomePage> {
     return (v / 1000000000).toStringAsFixed(1);
   }
 
+  Widget headerKlik(String judul, int jumlah, Color warna, bool terbuka, VoidCallback onTap) {
+    return Card(
+      child: ListTile(
+        leading: Icon(Icons.circle, color: warna, size: 16),
+        title: Text('$judul ($jumlah)',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: warna)),
+        trailing: Icon(terbuka ? Icons.expand_less : Icons.expand_more),
+        onTap: onTap,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cpu = resource?['cpu-load'] ?? '-';
     final ramPersen = resource == null ? 0.0 :
         1 - (double.parse(resource!['free-memory']) / double.parse(resource!['total-memory']));
+    final lagiCari = searchCtrl.text.trim().isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Miko Kontrol')),
       body: ListView(
@@ -208,26 +224,27 @@ class _HomePageState extends State<HomePage> {
               Expanded(child: TextField(controller: modemPortCtrl, keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Port modem', border: OutlineInputBorder()))),
             ]),
-            const SizedBox(height: 16),
-            Text('PPPoE Aktif (${active.length})',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green)),
-            ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-                  leading: const Icon(Icons.circle, color: Colors.green, size: 14),
-                  title: Text(e['name'].toString()),
-                  subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n'
-                      'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
-                  trailing: FilledButton(
-                    onPressed: loading ? null : () => remoteModem(e),
-                    child: const Text('Remote')),
-                ))),
-            const SizedBox(height: 16),
-            Text('PPPoE Nonaktif (${inactive.length})',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red)),
-            ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-                  leading: const Icon(Icons.circle, color: Colors.red, size: 14),
-                  title: Text(e['name'].toString()),
-                  subtitle: Text('Putus di log: ${putusCount[e['name']] ?? 0} kali'),
-                ))),
+            const SizedBox(height: 12),
+            headerKlik('PPPoE Aktif', active.length, Colors.green, showActive || lagiCari,
+                () => setState(() => showActive = !showActive)),
+            if (showActive || lagiCari)
+              ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
+                    leading: const Icon(Icons.circle, color: Colors.green, size: 14),
+                    title: Text(e['name'].toString()),
+                    subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n'
+                        'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                    trailing: FilledButton(
+                      onPressed: loading ? null : () => remoteModem(e),
+                      child: const Text('Remote')),
+                  ))),
+            headerKlik('PPPoE Nonaktif', inactive.length, Colors.red, showInactive || lagiCari,
+                () => setState(() => showInactive = !showInactive)),
+            if (showInactive || lagiCari)
+              ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
+                    leading: const Icon(Icons.circle, color: Colors.red, size: 14),
+                    title: Text(e['name'].toString()),
+                    subtitle: Text('Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                  ))),
           ],
         ],
       ),
