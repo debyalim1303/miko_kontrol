@@ -246,9 +246,6 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (_) {}
     try {
-      final res = await api('PUT', 'ip/firewall/nat', {
-    setState(() => loading = true);
-    try {
       final hasil = await api('PUT', 'ip/firewall/nat', {
         'chain': 'dstnat',
         'action': 'dst-nat',
