@@ -19,7 +19,7 @@ jobs:
           flutter create --org com.totoknet --project-name miko_kontrol temp_app
           cp main.dart temp_app/lib/main.dart
           cd temp_app
-          flutter pub add url_launcher
+          flutter pub add url_launcher shared_preferences
 
       - name: Izin internet Android
         run: |
