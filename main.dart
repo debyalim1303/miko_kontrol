@@ -203,6 +203,8 @@ class _HomePageState extends State<HomePage> {
           }
         }
       } catch (_) {}
+      if (a is List) a.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
+if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
       setState(() {
         resource = r;
         active = a is List ? a : [];
