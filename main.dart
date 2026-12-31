@@ -147,7 +147,7 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
       ),
     );
     if (hasil == null || nama.text.trim().isEmpty) return;
-    final _q = ip.text.trim().split(':'); if (_q.length &gt; 1) { ip.text = _q[0]; portBaru.text = _q[1]; } servers.add({
+    final _q = ip.text.trim().split(':'); if (_q.length > 1) { ip.text = _q[0]; portBaru.text = _q[1]; } servers.add({
       'name': nama.text.trim(),
       'ip': ip.text.trim(),
       'port': portBaru.text.trim(),
