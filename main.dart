@@ -72,6 +72,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> saveServers() async {
+    final _p = ipCtrl.text.trim().split(':');
+if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
     servers[selected] = {
       'name': servers[selected]['name']!,
       'ip': ipCtrl.text.trim(),
@@ -89,7 +91,7 @@ class _HomePageState extends State<HomePage> {
   void pilihServer(int i, {bool autoConnect = true}) {
     setState(() {
       selected = i;
-      ipCtrl.text = servers[i]['ip'] ?? '';
+      ipCtrl.text = (servers[i]['ip'] ?? '') + ':' + (servers[i]['port'] ?? '88');
       portCtrl.text = servers[i]['port'] ?? '88';
       userCtrl.text = servers[i]['user'] ?? '';
       passCtrl.text = servers[i]['pass'] ?? '';
@@ -125,9 +127,9 @@ class _HomePageState extends State<HomePage> {
               TextField(controller: nama,
                 decoration: const InputDecoration(labelText: 'Login Via (nama MikroTik)')),
               TextField(controller: ip,
-                decoration: const InputDecoration(labelText: 'IP Address')),
-              TextField(controller: portBaru, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Port')),
+                decoration: const InputDecoration(labelText: 'IP Address port')),
+              /* TextField(controller: portBaru, keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Port')), */
               TextField(controller: user,
                 decoration: const InputDecoration(labelText: 'User')),
               TextField(controller: pass, obscureText: true,
@@ -145,7 +147,7 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     if (hasil == null || nama.text.trim().isEmpty) return;
-    servers.add({
+    final _q = ip.text.trim().split(':'); if (_q.length &gt; 1) { ip.text = _q[0]; portBaru.text = _q[1]; } servers.add({
       'name': nama.text.trim(),
       'ip': ip.text.trim(),
       'port': portBaru.text.trim(),
