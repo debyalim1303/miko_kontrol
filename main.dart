@@ -314,29 +314,13 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
             ],
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: tambahMikrotik,
-            icon: const Icon(Icons.add),
-            label: const Text('Tambah MikroTik'),
-          ),
+          Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: tambahMikrotik, icon: const Icon(Icons.add), label: const Text('Tambah MikroTik'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(onPressed: servers.isEmpty ? null : hapusMikrotik, icon: const Icon(Icons.delete), label: const Text('Hapus MikroTik'))),
+           ]),
           const SizedBox(height: 12),
           Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(flex: 3, child: TextField(controller: ipCtrl,
-              decoration: const InputDecoration(labelText: 'IP MikroTik', border: OutlineInputBorder()))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: portCtrl, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Port', border: OutlineInputBorder()))),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: TextField(controller: userCtrl,
-              decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder()))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: passCtrl, obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()))),
-          ]),
           const SizedBox(height: 12),
           FilledButton(onPressed: loading ? null : connect,
               child: Text(loading ? 'Loading...' : 'CONNECT / REFRESH')),
@@ -395,5 +379,36 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
         ],
       ),
     );
+  }
+    Future<void> hapusMikrotik() async {
+    if (servers.isEmpty) return;
+    final nama = servers[selected]['name'] ?? 'MikroTik ini';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus MikroTik?'),
+        content: Text('Hapus $nama dari daftar?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      servers.removeAt(selected);
+      if (selected >= servers.length) {
+        selected = servers.isEmpty ? 0 : servers.length - 1;
+      }
+    });
+    await saveServers();
+    if (servers.isNotEmpty) {
+      pilihServer(selected);
+    } else {
+      ipCtrl.clear();
+      portCtrl.text = '8728';
+      userCtrl.clear();
+      passCtrl.clear();
+    }
   }
 }
