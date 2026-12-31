@@ -159,7 +159,9 @@ class _HomePageState extends State<HomePage> {
     connect();
   }
 
-  Future<dynamic> api(String method, String path, [Map<String, dynamic>? body]) async {
+  Future<dynamic> api(String method, String path, [Map<String, dynamic>? body]) async 
+  {
+    try {
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 10);
     final uri = Uri.parse('http://$host:$port/rest/$path');
@@ -179,9 +181,10 @@ class _HomePageState extends State<HomePage> {
     if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
     if (text.isEmpty) return null;
     return jsonDecode(text);
+      } catch (e) { return await apiLama(method, path, body); }
   }
   Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
-    final socket = await Socket.connect(host, 8728, timeout: const Duration(seconds: 10));
+    final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
     final masuk = <int>[];
     final penunggu = <Completer<void>>[];
     socket.listen((data) {
