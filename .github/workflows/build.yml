@@ -21,8 +21,9 @@ jobs:
         run: |
           flutter create --org com.totoknet --project-name miko_kontrol temp_app
           cp main.dart temp_app/lib/main.dart
+          cp mikrotik_api.dart temp_app/lib/mikrotik_api.dart
           cd temp_app
-          flutter pub add url_launcher shared_preferences
+          flutter pub add url_launcher shared_preferences 'crypto'
 
       - name: Izin internet Android
         run: |
