@@ -112,6 +112,7 @@ class _HomePageState extends State<HomePage> {
     final portBaru = TextEditingController(text: '88');
     final user = TextEditingController(text: 'kontrol');
     final pass = TextEditingController();
+    final remote = TextEditingController();
     final hasil = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -130,14 +131,12 @@ class _HomePageState extends State<HomePage> {
                 decoration: const InputDecoration(labelText: 'User')),
               TextField(controller: pass, obscureText: true,
                 decoration: const InputDecoration(labelText: 'Password')),
+              TextField(controller: remote, decoration: const InputDecoration(labelText: 'IP Remote Pelanggan', hintText: '103.76.109.143:18080')),
             ],
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(context, 'login'),
-            child: const Text('LOGIN SAJA')),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'simpan'),
             child: const Text('LOGIN DAN SIMPAN')),
@@ -151,6 +150,7 @@ class _HomePageState extends State<HomePage> {
       'port': portBaru.text.trim(),
       'user': user.text.trim(),
       'pass': pass.text,
+     'remote': remote.text.trim(),
       'saved': hasil == 'simpan' ? '1' : '0',
     });
     pilihServer(servers.length - 1, autoConnect: false);
@@ -246,13 +246,14 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
           }
         }
       }
-    } catch (_) {}
+    } catch (_) {}    final remotePelanggan = servers.isEmpty ? '' : (servers[selected]['remote'] ?? '');
+    final portRemote = remotePelanggan.contains(':') ? remotePelanggan.split(':').last : '18080';
     try {
       final hasil = await api('PUT', 'ip/firewall/nat', {
         'chain': 'dstnat',
         'action': 'dst-nat',
         'protocol': 'tcp',
-        'dst-port': '18080',
+        'dst-port': portRemote,
         'to-addresses': pelanggan['address'].toString(),
         'to-ports': modemPortCtrl.text.trim(),
         'comment': 'MIKO-REMOTE-${pelanggan['name']}',
@@ -263,7 +264,8 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
         status = 'Remote aktif: $remoteUser';
       });
       remoteTimer = Timer(const Duration(minutes: 10), hapusRemote);
-      await launchUrl(Uri.parse('http://$host:18080'),
+      await launchUrl(Uri.parse(
+        'http://$host:$portRemote'),
           mode: LaunchMode.externalApplication);
     } catch (e) {
       setState(() => status = 'Gagal remote: $e');
