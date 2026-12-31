@@ -175,11 +175,114 @@ class _HomePageState extends State<HomePage> {
     final res = await req.close();
     final text = await res.transform(utf8.decoder).join();
     client.close();
+    if (res.statusCode == 404) return await apiLama(method, path, body);
     if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
     if (text.isEmpty) return null;
     return jsonDecode(text);
   }
-
+  Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
+    final socket = await Socket.connect(host, 8728, timeout: const Duration(seconds: 10));
+    final masuk = <int>[];
+    final penunggu = <Completer<void>>[];
+    socket.listen((data) {
+      masuk.addAll(data);
+      for (final c in penunggu) { if (!c.isCompleted) c.complete(); }
+      penunggu.clear();
+    });
+    Future<int> bacaByte() async {
+      while (masuk.isEmpty) {
+        final c = Completer<void>();
+        penunggu.add(c);
+        await c.future.timeout(const Duration(seconds: 10));
+      }
+      return masuk.removeAt(0);
+    }
+    Future<String> bacaKata() async {
+      var len = await bacaByte();
+      if ((len & 0x80) == 0) {
+      } else if ((len & 0xC0) == 0x80) {
+        len = ((len & 0x3F) << 8) + await bacaByte();
+      } else if ((len & 0xE0) == 0xC0) {
+        len = ((len & 0x1F) << 16) + (await bacaByte() << 8) + await bacaByte();
+      } else if ((len & 0xF0) == 0xE0) {
+        len = ((len & 0x0F) << 24) + (await bacaByte() << 16) + (await bacaByte() << 8) + await bacaByte();
+      } else {
+        len = (await bacaByte() << 24) + (await bacaByte() << 16) + (await bacaByte() << 8) + await bacaByte();
+      }
+      final bytes = <int>[];
+      for (var i = 0; i < len; i++) { bytes.add(await bacaByte()); }
+      return utf8.decode(bytes);
+    }
+    void kirimKata(String kata) {
+      final bytes = utf8.encode(kata);
+      final len = bytes.length;
+      if (len < 0x80) {
+        socket.add([len]);
+      } else if (len < 0x4000) {
+        socket.add([(len >> 8) | 0x80, len & 0xFF]);
+      } else if (len < 0x200000) {
+        socket.add([(len >> 16) | 0xC0, (len >> 8) & 0xFF, len & 0xFF]);
+      } else {
+        socket.add([(len >> 24) | 0xE0, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+      }
+      socket.add(bytes);
+    }
+    void kirim(List<String> kata) {
+      for (final k in kata) { kirimKata(k); }
+      kirimKata('');
+    }
+    Future<List<Map<String, String>>> perintah(List<String> kata) async {
+      kirim(kata);
+      final hasil = <Map<String, String>>[];
+      while (true) {
+        final baris = <String>[];
+        var kata1 = await bacaKata();
+        while (kata1.isNotEmpty) {
+          baris.add(kata1);
+          kata1 = await bacaKata();
+        }
+        if (baris.isEmpty) continue;
+        final peta = <String, String>{};
+        for (final b in baris.skip(1)) {
+          final i = b.indexOf('=', 1);
+          if (i > 0) peta[b.substring(1, i)] = b.substring(i + 1);
+        }
+        if (baris.first == '!re') hasil.add(peta);
+        if (baris.first == '!trap') throw Exception(peta['message'] ?? 'API error');
+        if (baris.first == '!done') {
+          if (peta.isNotEmpty) hasil.add(peta);
+          return hasil;
+        }
+      }
+    }
+    try {
+      await perintah(['/login', '=name=${userCtrl.text.trim()}', '=password=${passCtrl.text}']);
+      final bersih = path.split('?').first;
+      final query = path.contains('?') ? path.split('?').last : '';
+      if (method == 'GET') {
+        final kata = ['/$bersih/print'];
+        if (query.startsWith('.proplist=')) kata.add('=$query');
+        final hasil = await perintah(kata);
+        if (bersih == 'system/resource') return hasil.isEmpty ? {} : hasil.first;
+        return hasil;
+      }
+      if (method == 'PUT') {
+        final kata = ['/$bersih/add'];
+        body?.forEach((k, v) => kata.add('=$k=$v'));
+        final hasil = await perintah(kata);
+        return {'.id': hasil.isEmpty ? '' : (hasil.first['ret'] ?? '')};
+      }
+      if (method == 'DELETE') {
+        final potong = bersih.split('/');
+        final id = potong.removeLast();
+        await perintah(['/${potong.join('/')}/remove', '=.id=$id']);
+        return null;
+      }
+      throw Exception('Method $method tidak didukung API lama');
+    } finally {
+      socket.destroy();
+    }
+  }
   Future<void> connect() async {
     await saveServers();
     setState(() { loading = true; status = 'Mengambil data ${servers[selected]['name']}...'; });
