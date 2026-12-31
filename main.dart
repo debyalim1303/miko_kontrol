@@ -77,7 +77,8 @@ class _HomePageState extends State<HomePage> {
       'ip': ipCtrl.text.trim(),
       'port': portCtrl.text.trim(),
       'user': userCtrl.text.trim(),
-      'pass': passCtrl.text,
+      'pass': passCtrl.text, 
+      'remote': servers[selected]['remote'] ?? '',
       'saved': servers[selected]['saved'] ?? '1',
     };
     final prefs = await SharedPreferences.getInstance();
