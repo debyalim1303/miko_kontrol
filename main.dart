@@ -17,6 +17,10 @@ String lamaMati(Map s) {
     }
   }
   if (d == null) return 'Mati sejak $t';
+  var x = DateTime.now().difference(d).inSeconds;
+if (x < 0) x = 0;
+final w = x ~/ 604800, dd = (x % 604800) ~/ 86400, h = (x % 86400) ~/ 3600, mm = (x % 3600) ~/ 60, ss = x % 60;
+return 'Mati: ${w > 0 ? '${w}w' : ''}${dd > 0 ? '${dd}d' : ''}${h > 0 ? '${h}h' : ''}${mm > 0 ? '${mm}m' : ''}${ss}s';
   var m = DateTime.now().difference(d).inMinutes;
   if (m < 0) m = 0;
   if (m < 60) return 'Mati: ${m}m';
