@@ -179,11 +179,11 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
     final res = await req.close();
     final text = await res.transform(utf8.decoder).join();
     client.close();
-    if (res.statusCode == 404) return await apiLama(method, path, body);
+    if (res.statusCode == 404) return await apiLama(method, path,body);
     if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
     if (text.isEmpty) return null;
     return jsonDecode(text);
-  } catch (e) { return await apiLama(method, path, body: body); }
+  } catch (e) { return await apiLama(method, path, body); }
   }
   Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
     final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
