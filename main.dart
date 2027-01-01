@@ -4,7 +4,25 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+String lamaMati(Map s) {
+  final t = '${s['last-logged-out'] ?? ''}'.trim();
+  if (t.isEmpty) return 'Mati: belum pernah login';
+  const bln = {'jan':1,'feb':2,'mar':3,'apr':4,'may':5,'jun':6,'jul':7,'aug':8,'sep':9,'oct':10,'nov':11,'dec':12};
+  DateTime? d = DateTime.tryParse(t.replaceAll('/', '-'));
+  if (d == null) {
+    final p = t.split(RegExp(r'[/ :]+'));
+    if (p.length >= 6) {
+      d = DateTime(int.parse(p[2]), bln[p[0].toLowerCase()] ?? 1,
+          int.parse(p[1]), int.parse(p[3]), int.parse(p[4]), int.parse(p[5]));
+    }
+  }
+  if (d == null) return 'Mati sejak $t';
+  var m = DateTime.now().difference(d).inMinutes;
+  if (m < 0) m = 0;
+  if (m < 60) return 'Mati: ${m}m';
+  if (m < 1440) return 'Mati: ${m ~/ 60}j ${m % 60}m';
+  return 'Mati: ${m ~/ 1440}h ${(m % 1440) ~/ 60}j';
+}
 void main() => runApp(const MikoApp());
 
 class MikoApp extends StatelessWidget {
@@ -697,7 +715,7 @@ class _HomePageState extends State<HomePage> {
                             color: Colors.red, size: 14),
                         title: Text(e['name'].toString()),
                         subtitle: Text(
-                            'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                           '${lamaMati(e)} •  Putus di log: ${putusCount[e['name']] ?? 0} kali'),
                       ))),
           ],
         ],
