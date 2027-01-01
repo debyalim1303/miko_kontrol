@@ -85,6 +85,7 @@ class _HomePageState extends State<HomePage> {
       'pass': passCtrl.text,
       'remote': servers[selected]['remote'] ?? '',
       'saved': servers[selected]['saved'] ?? '1',
+      'api': pakaiApiLama == null ? (servers[selected]['api'] ?? '0') : (pakaiApiLama! ? '1' : '0'),
     };
     final prefs = await SharedPreferences.getInstance();
     final yangDisimpan = servers.where((e) => e['saved'] != '0').toList();
@@ -94,7 +95,7 @@ class _HomePageState extends State<HomePage> {
   void pilihServer(int i, {bool autoConnect = true}) {
     setState(() {
       selected = i;
-      pakaiApiLama = null;
+      pakaiApiLama = (servers[i]['api'] == '1' || servers[i]['port'] == '8728') ? true : null;
       ipCtrl.text =
           (servers[i]['ip'] ?? '') + ':' + (servers[i]['port'] ?? '88');
       portCtrl.text = servers[i]['port'] ?? '88';
@@ -216,6 +217,7 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       if (pakaiApiLama == false) rethrow;
       pakaiApiLama = true;
+      saveServers();
       return await apiLama(method, path, body);
     }
   }
