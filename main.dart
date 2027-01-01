@@ -405,7 +405,8 @@ class _HomePageState extends State<HomePage> {
           'system/resource?.proplist=cpu-load,free-memory,total-memory,uptime,version');
       final a =
           await api('GET', 'ppp/active?.proplist=name,address,uptime');
-      final s = await api('GET', 'ppp/secret?.proplist=name,disabled');
+      final s = await api('GET', 'ppp/secret?.proplist=name,disabled,last-logged-out'
+                         );
       setState(() {
         resource = r;
         active = a is List ? a : [];
