@@ -456,7 +456,7 @@ class _HomePageState extends State<HomePage> {
   }
   
   int kunciMati(Map s){final t='${s['last-logged-out']??''}';if(t.isEmpty)return 0;final p=t.split(RegExp(r'[/ :]+'));const bln={'jan':1,'feb':2,'mar':3,'apr':4,'may':5,'jun':6,'jul':7,'aug':8,'sep':9,'oct':10,'nov':11,'dec':12};if(p.length<6)return 0;return DateTime(int.parse(p[2]),bln[p[0].toLowerCase()]??1,int.parse(p[1]),int.parse(p[3]),int.parse(p[4]),int.parse(p[5])).millisecondsSinceEpoch;} List<dynamic> get inactive {
-  List<dynamic> get inactive { final activeNames = active.map((e) => e['name'].toString()).toSet();
+   final activeNames = active.map((e) => e['name'].toString()).toSet();
     return secrets
         .where((e) =>
             e['disabled'] != 'true' &&
@@ -728,4 +728,4 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-}
+
