@@ -18,14 +18,9 @@ String lamaMati(Map s) {
   }
   if (d == null) return 'Mati sejak $t';
   var x = DateTime.now().difference(d).inSeconds;
-if (x < 0) x = 0;
-final w = x ~/ 604800, dd = (x % 604800) ~/ 86400, h = (x % 86400) ~/ 3600, mm = (x % 3600) ~/ 60, ss = x % 60;
-return 'Mati: ${w > 0 ? '${w}w' : ''}${dd > 0 ? '${dd}d' : ''}${h > 0 ? '${h}h' : ''}${mm > 0 ? '${mm}m' : ''}${ss}s';
-  var m = DateTime.now().difference(d).inMinutes;
-  if (m < 0) m = 0;
-  if (m < 60) return 'Mati: ${m}m';
-  if (m < 1440) return 'Mati: ${m ~/ 60}j ${m % 60}m';
-  return 'Mati: ${m ~/ 1440}h ${(m % 1440) ~/ 60}j';
+  if (x < 0) x = 0;
+  final w = x ~/ 604800, dd = (x % 604800) ~/ 86400, h = (x % 86400) ~/ 3600, mm = (x % 3600) ~/ 60, ss = x % 60;
+  return 'Mati: ${w > 0 ? '${w}w' : ''}${dd > 0 ? '${dd}d' : ''}${h > 0 ? '${h}h' : ''}${mm > 0 ? '${mm}m' : ''}${ss}s';
 }
 void main() => runApp(const MikoApp());
 
@@ -405,8 +400,7 @@ class _HomePageState extends State<HomePage> {
           'system/resource?.proplist=cpu-load,free-memory,total-memory,uptime,version');
       final a =
           await api('GET', 'ppp/active?.proplist=name,address,uptime');
-      final s = await api('GET', 'ppp/secret?.proplist=name,disabled,last-logged-out'
-                         );
+      final s = await api('GET', 'ppp/secret?.proplist=name,disabled,last-logged-out');
       setState(() {
         resource = r;
         active = a is List ? a : [];
@@ -420,7 +414,6 @@ class _HomePageState extends State<HomePage> {
     setState(() => loading = false);
   }
 
-  // Log dimuat belakangan biar tampilan cepat muncul
   Future<void> muatLogPutus() async {
     try {
       final logs = await api('GET', 'log?.proplist=message');
@@ -449,14 +442,12 @@ class _HomePageState extends State<HomePage> {
         putusCount = counts;
         active.sort((x, y) =>
             (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
-        secrets.sort((x, y) =>
-            (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
       });
     } catch (_) {}
   }
   
-  int kunciMati(Map s){final t='${s['last-logged-out']??''}';if(t.isEmpty)return 0;final p=t.split(RegExp(r'[/ :]+'));const bln={'jan':1,'feb':2,'mar':3,'apr':4,'may':5,'jun':6,'jul':7,'aug':8,'sep':9,'oct':10,'nov':11,'dec':12};if(p.length<6)return 0;return DateTime(int.parse(p[2]),bln[p[0].toLowerCase()]??1,int.parse(p[1]),int.parse(p[3]),int.parse(p[4]),int.parse(p[5])).millisecondsSinceEpoch;} List<dynamic> get inactive {
-     List<dynamic> get inactive {
+  int kunciMati(Map s){final t='${s['last-logged-out']??''}'.trim();if(t.isEmpty)return 0;final d=DateTime.tryParse(t.replaceAll('/','-'));if(d!=null)return d.millisecondsSinceEpoch;final p=t.split(RegExp(r'[/ :]+'));const bln={'jan':1,'feb':2,'mar':3,'apr':4,'may':5,'jun':6,'jul':7,'aug':8,'sep':9,'oct':10,'nov':11,'dec':12};if(p.length<6)return 0;return DateTime(int.parse(p[2]),bln[p[0].toLowerCase()]??1,int.parse(p[1]),int.parse(p[3]),int.parse(p[4]),int.parse(p[5])).millisecondsSinceEpoch;}
+  List<dynamic> get inactive {
     final activeNames = active.map((e) => e['name'].toString()).toSet();
     return secrets
         .where((e) =>
@@ -729,4 +720,3 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-
