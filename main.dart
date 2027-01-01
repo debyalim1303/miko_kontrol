@@ -183,7 +183,7 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
     if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
     if (text.isEmpty) return null;
     return jsonDecode(text);
-  } catch (e) { throw e; }
+  } catch (e) { return await apiLama(method, path, body: body); }
   }
   Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
     final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
