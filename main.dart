@@ -34,13 +34,12 @@ class _HomePageState extends State<HomePage> {
   final searchCtrl = TextEditingController();
   final modemPortCtrl = TextEditingController(text: '80');
 
-  List<Map<String, String>> servers = [
-  ];
+  List<Map<String, String>> servers = [];
   int selected = 0;
-
   bool loading = false;
   bool showActive = false;
   bool showInactive = false;
+  bool? pakaiApiLama;
   String status = 'Pilih MikroTik di atas';
   Map<String, dynamic>? resource;
   List<dynamic> active = [];
@@ -68,18 +67,22 @@ class _HomePageState extends State<HomePage> {
         servers = list.map((e) => Map<String, String>.from(e)).toList();
       }
     }
-    pilihServer(0, autoConnect: false);
+    if (servers.isNotEmpty) pilihServer(0, autoConnect: false);
   }
 
   Future<void> saveServers() async {
-    final _p = ipCtrl.text.trim().split(':');
-if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
+    if (servers.isEmpty) return;
+    final p = ipCtrl.text.trim().split(':');
+    if (p.length > 1) {
+      ipCtrl.text = p[0];
+      portCtrl.text = p[1];
+    }
     servers[selected] = {
       'name': servers[selected]['name']!,
       'ip': ipCtrl.text.trim(),
       'port': portCtrl.text.trim(),
       'user': userCtrl.text.trim(),
-      'pass': passCtrl.text, 
+      'pass': passCtrl.text,
       'remote': servers[selected]['remote'] ?? '',
       'saved': servers[selected]['saved'] ?? '1',
     };
@@ -91,13 +94,16 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
   void pilihServer(int i, {bool autoConnect = true}) {
     setState(() {
       selected = i;
-      ipCtrl.text = (servers[i]['ip'] ?? '') + ':' + (servers[i]['port'] ?? '88');
+      pakaiApiLama = null;
+      ipCtrl.text =
+          (servers[i]['ip'] ?? '') + ':' + (servers[i]['port'] ?? '88');
       portCtrl.text = servers[i]['port'] ?? '88';
       userCtrl.text = servers[i]['user'] ?? '';
       passCtrl.text = servers[i]['pass'] ?? '';
       resource = null;
       active = [];
       secrets = [];
+      putusCount = {};
       showActive = false;
       showInactive = false;
       status = ipCtrl.text.isEmpty
@@ -124,100 +130,157 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nama,
-                decoration: const InputDecoration(labelText: 'Login Via (nama MikroTik)')),
-              TextField(controller: ip,
-                decoration: const InputDecoration(labelText: 'IP Address port')),
-              /* TextField(controller: portBaru, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Port')), */
-              TextField(controller: user,
-                decoration: const InputDecoration(labelText: 'User')),
-              TextField(controller: pass, obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password')),
-              TextField(controller: remote, decoration: const InputDecoration(labelText: 'IP Remote Pelanggan', hintText: '103.76.109.143:18080')),
+              TextField(
+                  controller: nama,
+                  decoration: const InputDecoration(
+                      labelText: 'Login Via (nama MikroTik)')),
+              TextField(
+                  controller: ip,
+                  decoration:
+                      const InputDecoration(labelText: 'IP Address port')),
+              TextField(
+                  controller: user,
+                  decoration: const InputDecoration(labelText: 'User')),
+              TextField(
+                  controller: pass,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Password')),
+              TextField(
+                  controller: remote,
+                  decoration: const InputDecoration(
+                      labelText: 'IP Remote Pelanggan',
+                      hintText: '103.76.109.143:18080')),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal')),
           FilledButton(
-            onPressed: () => Navigator.pop(context, 'simpan'),
-            child: const Text('LOGIN DAN SIMPAN')),
+              onPressed: () => Navigator.pop(context, 'simpan'),
+              child: const Text('LOGIN DAN SIMPAN')),
         ],
       ),
     );
     if (hasil == null || nama.text.trim().isEmpty) return;
-    final _q = ip.text.trim().split(':'); if (_q.length > 1) { ip.text = _q[0]; portBaru.text = _q[1]; } servers.add({
+    final q = ip.text.trim().split(':');
+    if (q.length > 1) {
+      ip.text = q[0];
+      portBaru.text = q[1];
+    }
+    servers.add({
       'name': nama.text.trim(),
       'ip': ip.text.trim(),
       'port': portBaru.text.trim(),
       'user': user.text.trim(),
       'pass': pass.text,
-     'remote': remote.text.trim(),
-      'saved': hasil == 'simpan' ? '1' : '0',
+      'remote': remote.text.trim(),
+      'saved': '1',
     });
     pilihServer(servers.length - 1, autoConnect: false);
     await saveServers();
     connect();
   }
-
-  Future<dynamic> api(String method, String path, [Map<String, dynamic>? body]) async 
-  {
+  
+  Future<dynamic> api(String method, String path,
+      [Map<String, dynamic>? body]) async {
+    if (pakaiApiLama == true) return await apiLama(method, path, body);
     try {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 10);
-    final uri = Uri.parse('http://$host:$port/rest/$path');
-    final req = await client.openUrl(method, uri);
-    final auth = base64Encode(utf8.encode('${userCtrl.text.trim()}:${passCtrl.text}'));
-    req.headers.set(HttpHeaders.authorizationHeader, 'Basic $auth');
-    req.headers.contentType = ContentType.json;
-    if (body != null) {
-      final bytes = utf8.encode(jsonEncode(body));
-      req.contentLength = bytes.length;
-      req.add(bytes);
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 5);
+      final uri = Uri.parse('http://$host:$port/rest/$path');
+      final req = await client.openUrl(method, uri);
+      final auth =
+          base64Encode(utf8.encode('${userCtrl.text.trim()}:${passCtrl.text}'));
+      req.headers.set(HttpHeaders.authorizationHeader, 'Basic $auth');
+      req.headers.contentType = ContentType.json;
+      if (body != null) {
+        final bytes = utf8.encode(jsonEncode(body));
+        req.contentLength = bytes.length;
+        req.add(bytes);
+      }
+      final res = await req.close().timeout(const Duration(seconds: 10));
+      final text = await res.transform(utf8.decoder).join();
+      client.close();
+      if (res.statusCode == 404) {
+        pakaiApiLama = true;
+        return await apiLama(method, path, body);
+      }
+      if (res.statusCode >= 400) {
+        throw Exception('Error ${res.statusCode}: $text');
+      }
+      pakaiApiLama = false;
+      if (text.isEmpty) return null;
+      return jsonDecode(text);
+    } catch (e) {
+      if (pakaiApiLama == false) rethrow;
+      pakaiApiLama = true;
+      return await apiLama(method, path, body);
     }
-    final res = await req.close();
-    final text = await res.transform(utf8.decoder).join();
-    client.close();
-    if (res.statusCode == 404) return await apiLama(method, path,body);
-    if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
-    if (text.isEmpty) return null;
-    return jsonDecode(text);
-  } catch (e) { return await apiLama(method, path, body); }
   }
-  Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
-    final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
+
+  Future<dynamic> apiLama(String method, String path,
+      [Map<String, dynamic>? body]) async {
+    final socket =
+        await Socket.connect(host, port, timeout: const Duration(seconds: 10));
     final masuk = <int>[];
+    var posisi = 0;
     final penunggu = <Completer<void>>[];
     socket.listen((data) {
       masuk.addAll(data);
-      for (final c in penunggu) { if (!c.isCompleted) c.complete(); }
+      for (final c in penunggu) {
+        if (!c.isCompleted) c.complete();
+      }
       penunggu.clear();
-    });
-    Future<int> bacaByte() async {
-      while (masuk.isEmpty) {
+    }, onError: (_) {}, onDone: () {});
+
+    Future<void> tunggu(int jumlah) async {
+      while (masuk.length - posisi < jumlah) {
         final c = Completer<void>();
         penunggu.add(c);
-        await c.future.timeout(const Duration(seconds: 10));
+        await c.future.timeout(const Duration(seconds: 15));
       }
-      return masuk.removeAt(0);
     }
+
     Future<String> bacaKata() async {
-      var len = await bacaByte();
+      await tunggu(1);
+      var len = masuk[posisi++];
       if ((len & 0x80) == 0) {
       } else if ((len & 0xC0) == 0x80) {
-        len = ((len & 0x3F) << 8) + await bacaByte();
+        await tunggu(1);
+        len = ((len & 0x3F) << 8) + masuk[posisi++];
       } else if ((len & 0xE0) == 0xC0) {
-        len = ((len & 0x1F) << 16) + (await bacaByte() << 8) + await bacaByte();
+        await tunggu(2);
+        len = ((len & 0x1F) << 16) +
+            (masuk[posisi] << 8) +
+            masuk[posisi + 1];
+        posisi += 2;
       } else if ((len & 0xF0) == 0xE0) {
-        len = ((len & 0x0F) << 24) + (await bacaByte() << 16) + (await bacaByte() << 8) + await bacaByte();
+        await tunggu(3);
+        len = ((len & 0x0F) << 24) +
+            (masuk[posisi] << 16) +
+            (masuk[posisi + 1] << 8) +
+            masuk[posisi + 2];
+        posisi += 3;
       } else {
-        len = (await bacaByte() << 24) + (await bacaByte() << 16) + (await bacaByte() << 8) + await bacaByte();
+        await tunggu(4);
+        len = (masuk[posisi] << 24) +
+            (masuk[posisi + 1] << 16) +
+            (masuk[posisi + 2] << 8) +
+            masuk[posisi + 3];
+        posisi += 4;
       }
-      final bytes = <int>[];
-      for (var i = 0; i < len; i++) { bytes.add(await bacaByte()); }
-      return utf8.decode(bytes);
+      await tunggu(len);
+      final bytes = masuk.sublist(posisi, posisi + len);
+      posisi += len;
+      if (posisi > 65536) {
+        masuk.removeRange(0, posisi);
+        posisi = 0;
+      }
+      return utf8.decode(bytes, allowMalformed: true);
     }
+
     void kirimKata(String kata) {
       final bytes = utf8.encode(kata);
       final len = bytes.length;
@@ -228,14 +291,23 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
       } else if (len < 0x200000) {
         socket.add([(len >> 16) | 0xC0, (len >> 8) & 0xFF, len & 0xFF]);
       } else {
-        socket.add([(len >> 24) | 0xE0, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+        socket.add([
+          (len >> 24) | 0xE0,
+          (len >> 16) & 0xFF,
+          (len >> 8) & 0xFF,
+          len & 0xFF
+        ]);
       }
       socket.add(bytes);
     }
+
     void kirim(List<String> kata) {
-      for (final k in kata) { kirimKata(k); }
+      for (final k in kata) {
+        kirimKata(k);
+      }
       kirimKata('');
     }
+
     Future<List<Map<String, String>>> perintah(List<String> kata) async {
       kirim(kata);
       final hasil = <Map<String, String>>[];
@@ -253,22 +325,31 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
           if (i > 0) peta[b.substring(1, i)] = b.substring(i + 1);
         }
         if (baris.first == '!re') hasil.add(peta);
-        if (baris.first == '!trap') throw Exception(peta['message'] ?? 'API error');
+        if (baris.first == '!trap') {
+          throw Exception(peta['message'] ?? 'API error');
+        }
         if (baris.first == '!done') {
           if (peta.isNotEmpty) hasil.add(peta);
           return hasil;
         }
       }
     }
+
     try {
-      await perintah(['/login', '=name=${userCtrl.text.trim()}', '=password=${passCtrl.text}']);
+      await perintah([
+        '/login',
+        '=name=${userCtrl.text.trim()}',
+        '=password=${passCtrl.text}'
+      ]);
       final bersih = path.split('?').first;
       final query = path.contains('?') ? path.split('?').last : '';
       if (method == 'GET') {
         final kata = ['/$bersih/print'];
         if (query.startsWith('.proplist=')) kata.add('=$query');
         final hasil = await perintah(kata);
-        if (bersih == 'system/resource') return hasil.isEmpty ? {} : hasil.first;
+        if (bersih == 'system/resource') {
+          return hasil.isEmpty ? {} : hasil.first;
+        }
         return hasil;
       }
       if (method == 'PUT') {
@@ -288,49 +369,74 @@ if (_p.length > 1) { ipCtrl.text = _p[0]; portCtrl.text = _p[1]; }
       socket.destroy();
     }
   }
+
   Future<void> connect() async {
     await saveServers();
-    setState(() { loading = true; status = 'Mengambil data ${servers[selected]['name']}...'; });
+    setState(() {
+      loading = true;
+      status = 'Mengambil data ${servers[selected]['name']}...';
+    });
     try {
-      final r = await api('GET', 'system/resource');
-      final a = await api('GET', 'ppp/active');
-      final s = await api('GET', 'ppp/secret');
-      Map<String, int> counts = {};
-      try {
-        final logs = await api('GET', 'log?.proplist=time,topics,message');
-        if (logs is List) {
-          for (final l in logs) {
-            final msg = (l['message'] ?? '').toString().toLowerCase();
-            if (msg.contains('disconnected') || msg.contains('terminating')) {
-              for (final c in (s as List)) {
-                final name = (c['name'] ?? '').toString();
-                if (name.isNotEmpty && msg.contains(name.toLowerCase())) {
-                  counts[name] = (counts[name] ?? 0) + 1;
-                }
-              }
-            }
-          }
-        }
-      } catch (_) {}
-      if (a is List) a.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
-if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
+      final r = await api('GET',
+          'system/resource?.proplist=cpu-load,free-memory,total-memory,uptime,version');
+      final a =
+          await api('GET', 'ppp/active?.proplist=name,address,uptime');
+      final s = await api('GET', 'ppp/secret?.proplist=name,disabled');
       setState(() {
         resource = r;
         active = a is List ? a : [];
         secrets = s is List ? s : [];
-        putusCount = counts;
         status = 'Terhubung ke ${servers[selected]['name']}';
       });
+      muatLogPutus();
     } catch (e) {
       setState(() => status = 'Gagal: $e');
     }
     setState(() => loading = false);
   }
 
+  // Log dimuat belakangan biar tampilan cepat muncul
+  Future<void> muatLogPutus() async {
+    try {
+      final logs = await api('GET', 'log?.proplist=message');
+      if (logs is! List) return;
+      final namaSecret = <String>{
+        for (final c in secrets) (c['name'] ?? '').toString()
+      };
+      final counts = <String, int>{};
+      final pola = RegExp(r'pppoe-([^>]+)>');
+      for (final l in logs) {
+        final msg = (l['message'] ?? '').toString();
+        final kecil = msg.toLowerCase();
+        if (!kecil.contains('disconnected') &&
+            !kecil.contains('terminating')) {
+          continue;
+        }
+        final m = pola.firstMatch(msg);
+        if (m == null) continue;
+        final name = m.group(1)!;
+        if (namaSecret.contains(name)) {
+          counts[name] = (counts[name] ?? 0) + 1;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        putusCount = counts;
+        active.sort((x, y) =>
+            (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
+        secrets.sort((x, y) =>
+            (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
+      });
+    } catch (_) {}
+  }
+  
   List<dynamic> get inactive {
     final activeNames = active.map((e) => e['name'].toString()).toSet();
-    return secrets.where((e) =>
-        e['disabled'] != 'true' && !activeNames.contains(e['name'].toString())).toList();
+    return secrets
+        .where((e) =>
+            e['disabled'] != 'true' &&
+            !activeNames.contains(e['name'].toString()))
+        .toList();
   }
 
   bool cocok(String name) =>
@@ -339,24 +445,36 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
   Future<void> hapusRemote() async {
     remoteTimer?.cancel();
     if (remoteId != null) {
-      try { await api('DELETE', 'ip/firewall/nat/$remoteId'); } catch (_) {}
+      try {
+        await api('DELETE', 'ip/firewall/nat/$remoteId');
+      } catch (_) {}
     }
-    setState(() { remoteId = null; remoteUser = null; });
+    setState(() {
+      remoteId = null;
+      remoteUser = null;
+    });
   }
 
   Future<void> remoteModem(dynamic pelanggan) async {
     await hapusRemote();
     try {
-      final rules = await api('GET', 'ip/firewall/nat');
+      final rules =
+          await api('GET', 'ip/firewall/nat?.proplist=.id,comment');
       if (rules is List) {
         for (final r in rules) {
           if ((r['comment'] ?? '').toString().startsWith('MIKO-REMOTE')) {
-            try { await api('DELETE', 'ip/firewall/nat/${r['.id']}'); } catch (_) {}
+            try {
+              await api('DELETE', 'ip/firewall/nat/${r['.id']}');
+            } catch (_) {}
           }
         }
       }
-    } catch (_) {}    final remotePelanggan = servers.isEmpty ? '' : (servers[selected]['remote'] ?? '');
-    final portRemote = remotePelanggan.contains(':') ? remotePelanggan.split(':').last : '18080';
+    } catch (_) {}
+    final remotePelanggan =
+        servers.isEmpty ? '' : (servers[selected]['remote'] ?? '');
+    final portRemote = remotePelanggan.contains(':')
+        ? remotePelanggan.split(':').last
+        : '18080';
     try {
       final hasil = await api('PUT', 'ip/firewall/nat', {
         'chain': 'dstnat',
@@ -373,8 +491,7 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
         status = 'Remote aktif: $remoteUser';
       });
       remoteTimer = Timer(const Duration(minutes: 10), hapusRemote);
-      await launchUrl(Uri.parse(
-        'http://$host:$portRemote'),
+      await launchUrl(Uri.parse('http://$host:$portRemote'),
           mode: LaunchMode.externalApplication);
     } catch (e) {
       setState(() => status = 'Gagal remote: $e');
@@ -387,23 +504,70 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
     return (v / 1000000000).toStringAsFixed(1);
   }
 
-  Widget headerKlik(String judul, int jumlah, Color warna, bool terbuka, VoidCallback onTap) {
+  Widget headerKlik(
+      String judul, int jumlah, Color warna, bool terbuka, VoidCallback onTap) {
     return Card(
       child: ListTile(
         leading: Icon(Icons.circle, color: warna, size: 16),
         title: Text('$judul ($jumlah)',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: warna)),
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.bold, color: warna)),
         trailing: Icon(terbuka ? Icons.expand_less : Icons.expand_more),
         onTap: onTap,
       ),
     );
   }
 
+  Future<void> hapusMikrotik() async {
+    if (servers.isEmpty) return;
+    final nama = servers[selected]['name'] ?? 'MikroTik ini';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus MikroTik?'),
+        content: Text('Hapus $nama dari daftar?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final dihapus = servers.removeAt(selected);
+    if (selected >= servers.length) {
+      selected = servers.isEmpty ? 0 : servers.length - 1;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final yangDisimpan = servers.where((e) => e['saved'] != '0').toList();
+    await prefs.setString('servers', jsonEncode(yangDisimpan));
+    setState(() => status = '${dihapus['name']} dihapus');
+    if (servers.isNotEmpty) {
+      pilihServer(selected);
+    } else {
+      setState(() {
+        resource = null;
+        active = [];
+        secrets = [];
+      });
+      ipCtrl.clear();
+      portCtrl.text = '8728';
+      userCtrl.clear();
+      passCtrl.clear();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cpu = resource?['cpu-load'] ?? '-';
-    final ramPersen = resource == null ? 0.0 :
-        1 - (double.parse(resource!['free-memory']) / double.parse(resource!['total-memory']));
+    final ramPersen = resource == null
+        ? 0.0
+        : 1 -
+            (double.parse(resource!['free-memory']) /
+                double.parse(resource!['total-memory']));
     final lagiCari = searchCtrl.text.trim().isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Miko Kontrol')),
@@ -426,100 +590,116 @@ if (s is List) s.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['nam
           ),
           const SizedBox(height: 8),
           Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: tambahMikrotik, icon: const Icon(Icons.add), label: const Text('Tambah MikroTik'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: servers.isEmpty ? null : hapusMikrotik, icon: const Icon(Icons.delete), label: const Text('Hapus MikroTik'))),
-           ]),
+            Expanded(
+                child: OutlinedButton.icon(
+                    onPressed: tambahMikrotik,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Tambah MikroTik'))),
+            const SizedBox(width: 8),
+            Expanded(
+                child: OutlinedButton.icon(
+                    onPressed: servers.isEmpty ? null : hapusMikrotik,
+                    icon: const Icon(Icons.delete),
+                    label: const Text('Hapus MikroTik'))),
+          ]),
           const SizedBox(height: 12),
-          Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(status,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          FilledButton(onPressed: loading ? null : connect,
+          FilledButton(
+              onPressed: loading ? null : connect,
               child: Text(loading ? 'Loading...' : 'CONNECT / REFRESH')),
           if (resource != null) ...[
             const SizedBox(height: 16),
-            Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('CPU: $cpu%', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                LinearProgressIndicator(value: (double.tryParse(cpu.toString()) ?? 0) / 100),
-                const SizedBox(height: 12),
-                Text('RAM terpakai: ${(ramPersen * 100).toStringAsFixed(0)}%  '
-                    '(bebas ${gb(resource!['free-memory'])} GB dari ${gb(resource!['total-memory'])} GB)'),
-                LinearProgressIndicator(value: ramPersen),
-                const SizedBox(height: 8),
-                Text('Uptime: ${resource!['uptime']}   Versi: ${resource!['version']}'),
-              ],
-            ))),
+            Card(
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('CPU: $cpu%',
+                            style: const TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.bold)),
+                        LinearProgressIndicator(
+                            value:
+                                (double.tryParse(cpu.toString()) ?? 0) / 100),
+                        const SizedBox(height: 12),
+                        Text(
+                            'RAM terpakai: ${(ramPersen * 100).toStringAsFixed(0)}%  '
+                            '(bebas ${gb(resource!['free-memory'])} GB dari ${gb(resource!['total-memory'])} GB)'),
+                        LinearProgressIndicator(value: ramPersen),
+                        const SizedBox(height: 8),
+                        Text(
+                            'Uptime: ${resource!['uptime']}   Versi: ${resource!['version']}'),
+                      ],
+                    ))),
             if (remoteId != null)
-              Card(color: Colors.orange.shade100, child: ListTile(
-                title: Text('Remote aktif: $remoteUser'),
-                subtitle: const Text('NAT otomatis terhapus dalam 10 menit'),
-                trailing: FilledButton(onPressed: hapusRemote, child: const Text('Selesai Remote')),
-              )),
+              Card(
+                  color: Colors.orange.shade100,
+                  child: ListTile(
+                    title: Text('Remote aktif: $remoteUser'),
+                    subtitle:
+                        const Text('NAT otomatis terhapus dalam 10 menit'),
+                    trailing: FilledButton(
+                        onPressed: hapusRemote,
+                        child: const Text('Selesai Remote')),
+                  )),
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(flex: 3, child: TextField(controller: searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Cari pelanggan', border: OutlineInputBorder()))),
+              Expanded(
+                  flex: 3,
+                  child: TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                          labelText: 'Cari pelanggan',
+                          border: OutlineInputBorder()))),
               const SizedBox(width: 8),
-              Expanded(child: TextField(controller: modemPortCtrl, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Port modem', border: OutlineInputBorder()))),
+              Expanded(
+                  child: TextField(
+                      controller: modemPortCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Port modem',
+                          border: OutlineInputBorder()))),
             ]),
             const SizedBox(height: 12),
-            headerKlik('PPPoE Aktif', active.length, Colors.green, showActive || lagiCari,
+            headerKlik('PPPoE Aktif', active.length, Colors.green,
+                showActive || lagiCari,
                 () => setState(() => showActive = !showActive)),
             if (showActive || lagiCari)
-              ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-                    leading: const Icon(Icons.circle, color: Colors.green, size: 14),
-                    title: Text(e['name'].toString()),
-                    subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n'
-                        'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
-                    trailing: FilledButton(
-                      onPressed: loading ? null : () => remoteModem(e),
-                      child: const Text('Remote')),
-                  ))),
-            headerKlik('PPPoE Nonaktif', inactive.length, Colors.red, showInactive || lagiCari,
+              ...active
+                  .where((e) => cocok(e['name'].toString()))
+                  .map((e) => Card(
+                          child: ListTile(
+                        leading: const Icon(Icons.circle,
+                            color: Colors.green, size: 14),
+                        title: Text(e['name'].toString()),
+                        subtitle: Text(
+                            'IP ${e['address']}  •  online ${e['uptime']}\n'
+                            'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                        trailing: FilledButton(
+                            onPressed:
+                                loading ? null : () => remoteModem(e),
+                            child: const Text('Remote')),
+                      ))),
+            headerKlik('PPPoE Nonaktif', inactive.length, Colors.red,
+                showInactive || lagiCari,
                 () => setState(() => showInactive = !showInactive)),
             if (showInactive || lagiCari)
-              ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-                    leading: const Icon(Icons.circle, color: Colors.red, size: 14),
-                    title: Text(e['name'].toString()),
-                    subtitle: Text('Putus di log: ${putusCount[e['name']] ?? 0} kali'),
-                  ))),
+              ...inactive
+                  .where((e) => cocok(e['name'].toString()))
+                  .map((e) => Card(
+                          child: ListTile(
+                        leading: const Icon(Icons.circle,
+                            color: Colors.red, size: 14),
+                        title: Text(e['name'].toString()),
+                        subtitle: Text(
+                            'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
+                      ))),
           ],
         ],
       ),
     );
-  }
-    Future<void> hapusMikrotik() async {
-    if (servers.isEmpty) return;
-    final nama = servers[selected]['name'] ?? 'MikroTik ini';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Hapus MikroTik?'),
-        content: Text('Hapus $nama dari daftar?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    setState(() {
-      servers.removeAt(selected);
-      if (selected >= servers.length) {
-        selected = servers.isEmpty ? 0 : servers.length - 1;
-      }
-    });
-    await saveServers();
-    if (servers.isNotEmpty) {
-      pilihServer(selected);
-    } else {
-      ipCtrl.clear();
-      portCtrl.text = '8728';
-      userCtrl.clear();
-      passCtrl.clear();
-    }
   }
 }
