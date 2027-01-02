@@ -61,6 +61,7 @@ class _HomePageState extends State<HomePage> {
   List<dynamic> active = [];
   List<dynamic> secrets = [];
   Map<String, int> putusCount = {};
+  Map<String, String> redamanMac = {}; // MAC bersih -> "-18.502|1/3/2:1"
   String? remoteId;
   String? remoteUser;
   Timer? remoteTimer;
@@ -94,6 +95,7 @@ class _HomePageState extends State<HomePage> {
       portCtrl.text = p[1];
     }
     servers[selected] = {
+      ...servers[selected],
       'name': servers[selected]['name']!,
       'ip': ipCtrl.text.trim(),
       'port': portCtrl.text.trim(),
@@ -121,6 +123,7 @@ class _HomePageState extends State<HomePage> {
       active = [];
       secrets = [];
       putusCount = {};
+      redamanMac = {};
       showActive = false;
       showInactive = false;
       status = ipCtrl.text.isEmpty
@@ -198,6 +201,124 @@ class _HomePageState extends State<HomePage> {
     pilihServer(servers.length - 1, autoConnect: false);
     await saveServers();
     connect();
+  }
+
+  Future<void> settingOlt() async {
+    if (servers.isEmpty) return;
+    final s = servers[selected];
+    final ip = TextEditingController(text: s['oltIp'] ?? '');
+    final user = TextEditingController(text: s['oltUser'] ?? 'zte');
+    final pass = TextEditingController(text: s['oltPass'] ?? '');
+    final pon = TextEditingController(text: s['oltPon'] ?? '1/3/2-8');
+    final hasil = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Setting OLT'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ip, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '192.168.1.10')),
+            TextField(controller: user, decoration: const InputDecoration(labelText: 'User OLT')),
+            TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password OLT')),
+            TextField(controller: pon, decoration: const InputDecoration(labelText: 'Port PON', hintText: '1/3/2-8')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('SIMPAN')),
+        ],
+      ),
+    );
+    if (hasil == null) return;
+    servers[selected] = {...s, 'oltIp': ip.text.trim(), 'oltUser': user.text.trim(), 'oltPass': pass.text, 'oltPon': pon.text.trim()};
+    await saveServers();
+    muatRedaman();
+  }
+
+  String macBersih(String m) => m.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
+
+  Future<void> muatRedaman() async {
+    if (servers.isEmpty) return;
+    final s = servers[selected];
+    final ip = (s['oltIp'] ?? '').trim();
+    if (ip.isEmpty) return;
+    setState(() => status = 'Mengambil redaman OLT...');
+    try {
+      // parse 1/3/2-8
+      final pon = (s['oltPon'] ?? '1/3/2-8').trim();
+      final m = RegExp(r'^(\d+)/(\d+)/(\d+)(?:-(\d+))?$').firstMatch(pon);
+      if (m == null) throw Exception('Format PON salah, contoh 1/3/2-8');
+      final slot = '${m.group(1)}/${m.group(2)}';
+      final awal = int.parse(m.group(3)!);
+      final akhir = int.parse(m.group(4) ?? m.group(3)!);
+
+      final socket = await Socket.connect(ip, 23, timeout: const Duration(seconds: 8));
+      var teks = '';
+      socket.listen((data) {
+        final bersih = data.where((b) => b < 128).toList();
+        teks += latin1.decode(bersih, allowInvalid: true);
+      }, onError: (_) {}, onDone: () {});
+      Future<void> kirim(String cmd, int tungguMs) async {
+        socket.add(latin1.encode('$cmd\r\n'));
+        await socket.flush();
+        await Future.delayed(Duration(milliseconds: tungguMs));
+      }
+      await Future.delayed(const Duration(milliseconds: 800));
+      await kirim(s['oltUser'] ?? 'zte', 800);
+      await kirim(s['oltPass'] ?? '', 1200);
+      await kirim('terminal length 0', 500);
+      for (var p = awal; p <= akhir; p++) {
+        await kirim('sho mac gpon olt gpon-olt_$slot/$p', 2500);
+        await kirim('sho pon pow onu-rx gpon-olt_$slot/$p', 2500);
+      }
+      socket.destroy();
+
+      // MAC: "1  1c27.04fe.d8af  125 ..." tapi port-nya dari urutan perintah,
+      // jadi MAC dipasangkan lewat nomor ONU + redaman di bawah.
+      // Redaman: "gpon-onu_1/3/2:1  -18.502(dbm)"
+      final rxPerOnu = <String, String>{};
+      for (final x in RegExp(r'gpon-onu_(\d+/\d+/\d+):(\d+)\s+(-?[\d.]+)').allMatches(teks)) {
+        rxPerOnu['${x.group(1)}:${x.group(2)}'] = x.group(3)!;
+      }
+      // MAC per ONU: baris MAC tidak menyebut port, jadi urutkan per blok perintah.
+      final hasil = <String, String>{};
+      final blok = teks.split(RegExp(r'sho mac gpon olt gpon-olt_'));
+      for (final b in blok.skip(1)) {
+        final kepala = RegExp(r'^(\d+/\d+/\d+)').firstMatch(b);
+        if (kepala == null) continue;
+        final portPon = kepala.group(1)!;
+        final isi = b.split('sho pon pow').first;
+        for (final x in RegExp(r'^\s*(\d+)\s+([0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})', multiLine: true).allMatches(isi)) {
+          final kunci = '$portPon:${x.group(1)}';
+          final rx = rxPerOnu[kunci];
+          if (rx != null) hasil[macBersih(x.group(2)!)] = '$rx|$kunci';
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        redamanMac = hasil;
+        status = 'Terhubung, redaman ketemu ${hasil.length} ONU';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => status = 'Redaman gagal: $e');
+    }
+  }
+
+  String teksRedaman(dynamic e) {
+    final mac = macBersih('${e['caller-id'] ?? ''}');
+    final r = redamanMac[mac];
+    if (r == null) return 'Redaman: -';
+    final p = r.split('|');
+    return 'Redaman: ${p[0]} dBm  (ONU ${p[1]})';
+  }
+
+  Color warnaRedaman(dynamic e) {
+    final r = redamanMac[macBersih('${e['caller-id'] ?? ''}')];
+    if (r == null) return Colors.green;
+    final v = double.tryParse(r.split('|').first) ?? 0;
+    if (v <= -27) return Colors.red;
+    if (v <= -24) return Colors.orange;
+    return Colors.green;
   }
   
   Future<dynamic> api(String method, String path,
@@ -398,7 +519,7 @@ class _HomePageState extends State<HomePage> {
       final r = await api('GET',
           'system/resource?.proplist=cpu-load,free-memory,total-memory,uptime,version');
       final a =
-          await api('GET', 'ppp/active?.proplist=name,address,uptime');
+          await api('GET', 'ppp/active?.proplist=name,address,uptime,caller-id');
       final s = await api('GET', 'ppp/secret?.proplist=name,disabled,last-logged-out');
       setState(() {
         resource = r;
@@ -407,6 +528,7 @@ class _HomePageState extends State<HomePage> {
         status = 'Terhubung ke ${servers[selected]['name']}';
       });
       muatLogPutus();
+      muatRedaman();
     } catch (e) {
       setState(() => status = 'Gagal: $e');
     }
@@ -618,6 +740,11 @@ class _HomePageState extends State<HomePage> {
                     icon: const Icon(Icons.delete),
                     label: const Text('Hapus MikroTik'))),
           ]),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+              onPressed: servers.isEmpty ? null : settingOlt,
+              icon: const Icon(Icons.settings_input_antenna),
+              label: const Text('Setting OLT (Redaman)')),
           const SizedBox(height: 12),
           Text(status,
               style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -688,11 +815,12 @@ class _HomePageState extends State<HomePage> {
                   .where((e) => cocok(e['name'].toString()))
                   .map((e) => Card(
                           child: ListTile(
-                        leading: const Icon(Icons.circle,
-                            color: Colors.green, size: 14),
+                        leading: Icon(Icons.circle,
+                            color: warnaRedaman(e), size: 14),
                         title: Text(e['name'].toString()),
                         subtitle: Text(
                             'IP ${e['address']}  •  online ${e['uptime']}\n'
+                            '${teksRedaman(e)}\n'
                             'Putus di log: ${putusCount[e['name']] ?? 0} kali'),
                         trailing: FilledButton(
                             onPressed:
