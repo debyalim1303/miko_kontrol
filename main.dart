@@ -296,7 +296,8 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         redamanMac = hasil;
-        status = 'Terhubung, redaman ketemu ${hasil.length} ONU';
+        final bt = teks.replaceAll(RegExp(r'\s+'), ' ');
+         status = 'ONU ${hasil.length}: ${bt.length > 400 ? bt.substring(bt.length - 400) : bt}';
       });
     } catch (e) {
       if (!mounted) return;
