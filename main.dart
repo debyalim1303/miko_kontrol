@@ -52,8 +52,8 @@ class _HomePageState extends State<HomePage> {
       try { return (jsonDecode(s['olts']!) as List).map((e) => Map<String, String>.from(e)).toList(); } catch (_) {}
     }
     final hasil = <Map<String, String>>[];
-    if ((s['oltIp'] ?? '').isNotEmpty) hasil.add({'jenis': 'ZTE', 'ip': s['oltIp']!, 'pass': s['oltPass'] ?? '', 'pon': s['oltPon'] ?? '1/3/1-8'});
-    if ((s['hiosoIp'] ?? '').isNotEmpty) hasil.add({'jenis': 'Hioso', 'ip': s['hiosoIp']!, 'pass': s['hiosoPass'] ?? '', 'pon': s['hiosoPon'] ?? '1-2'});
+    if ((s['oltIp'] ?? '').isNotEmpty) hasil.add({'jenis': 'ZTE', 'ip': s['oltIp']!, 'pass': s['oltPass'] ?? '', 'pon': s['oltPon'] ?? '1/3/1-8', 'snmp': ''});
+    if ((s['hiosoIp'] ?? '').isNotEmpty) hasil.add({'jenis': 'Hioso', 'ip': s['hiosoIp']!, 'pass': s['hiosoPass'] ?? '', 'pon': s['hiosoPon'] ?? '1-2', 'snmp': ''});
     return hasil;
   }
   Future<void> loadServers() async {
@@ -89,7 +89,7 @@ class _HomePageState extends State<HomePage> {
   }
   Future<void> tambahMikrotik() async {
     final nama = TextEditingController(), ip = TextEditingController(), portBaru = TextEditingController(text: '88'), user = TextEditingController(text: 'kontrol'), pass = TextEditingController(), remote = TextEditingController();
-    final oltIp = TextEditingController(), oltPass = TextEditingController(), oltPon = TextEditingController(text: '1/3/1-8');
+    final oltIp = TextEditingController(), oltPass = TextEditingController(), oltPon = TextEditingController(text: '1/3/1-8'), oltSnmp = TextEditingController();
     var jenis = 'ZTE';
     final hasil = await showDialog<String>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Tambah MikroTik + OLT'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       TextField(controller: nama, decoration: const InputDecoration(labelText: 'Login Via (nama MikroTik)')),
@@ -102,11 +102,12 @@ class _HomePageState extends State<HomePage> {
       TextField(controller: oltIp, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '192.168.1.10')),
       TextField(controller: oltPass, obscureText: true, decoration: InputDecoration(labelText: jenis == 'ZTE' ? 'Password OLT (user: zte)' : 'Password OLT (user: root)')),
       TextField(controller: oltPon, decoration: InputDecoration(labelText: 'Port PON', hintText: jenis == 'ZTE' ? '1/3/1-8' : '1-2')),
+      if (jenis == 'ZTE') TextField(controller: oltSnmp, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port SNMP (kosong = 161)', hintText: '16101')),
     ])), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('LOGIN DAN SIMPAN'))])));
     if (hasil == null || nama.text.trim().isEmpty) return;
     final q = ip.text.trim().split(':');
     if (q.length > 1) { ip.text = q[0]; portBaru.text = q[1]; }
-    final olts = oltIp.text.trim().isEmpty ? <Map<String, String>>[] : [{'jenis': jenis, 'ip': oltIp.text.trim(), 'pass': oltPass.text, 'pon': oltPon.text.trim()}];
+    final olts = oltIp.text.trim().isEmpty ? <Map<String, String>>[] : [{'jenis': jenis, 'ip': oltIp.text.trim(), 'pass': oltPass.text, 'pon': oltPon.text.trim(), 'snmp': oltSnmp.text.trim()}];
     servers.add({'name': nama.text.trim(), 'ip': ip.text.trim(), 'port': portBaru.text.trim(), 'user': user.text.trim(), 'pass': pass.text, 'remote': remote.text.trim(), 'saved': '1', 'olts': jsonEncode(olts)});
     pilihServer(servers.length - 1, autoConnect: false);
     await saveServers();
@@ -115,7 +116,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> settingOlt() async {
     if (servers.isEmpty) return;
     final s = servers[selected];
-    final daftar = daftarOlt(s).map((o) => {'jenis': o['jenis'] ?? 'ZTE', 'ip': TextEditingController(text: o['ip'] ?? ''), 'pass': TextEditingController(text: o['pass'] ?? ''), 'pon': TextEditingController(text: o['pon'] ?? '')}).toList();
+    final daftar = daftarOlt(s).map((o) => {'jenis': o['jenis'] ?? 'ZTE', 'ip': TextEditingController(text: o['ip'] ?? ''), 'pass': TextEditingController(text: o['pass'] ?? ''), 'pon': TextEditingController(text: o['pon'] ?? ''), 'snmp': TextEditingController(text: o['snmp'] ?? '')}).toList();
     final hasil = await showDialog<String>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
       title: Text('Daftar OLT ${s['name']} (${daftar.length})'),
       content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -125,20 +126,21 @@ class _HomePageState extends State<HomePage> {
           TextField(controller: daftar[i]['ip'] as TextEditingController, decoration: const InputDecoration(labelText: 'IP OLT')),
           TextField(controller: daftar[i]['pass'] as TextEditingController, obscureText: true, decoration: InputDecoration(labelText: daftar[i]['jenis'] == 'ZTE' ? 'Password (user: zte)' : 'Password (user: root)')),
           TextField(controller: daftar[i]['pon'] as TextEditingController, decoration: InputDecoration(labelText: 'Port PON', hintText: daftar[i]['jenis'] == 'ZTE' ? '1/3/1-8' : '1-2')),
+          if (daftar[i]['jenis'] == 'ZTE') TextField(controller: daftar[i]['snmp'] as TextEditingController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port SNMP (kosong = 161)', hintText: '16101')),
         ]))),
         const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () => setDialog(() => daftar.add({'jenis': 'ZTE', 'ip': TextEditingController(), 'pass': TextEditingController(), 'pon': TextEditingController(text: '1/3/1-8')})), icon: const Icon(Icons.add), label: const Text('Tambah OLT')),
+        OutlinedButton.icon(onPressed: () => setDialog(() => daftar.add({'jenis': 'ZTE', 'ip': TextEditingController(), 'pass': TextEditingController(), 'pon': TextEditingController(text: '1/3/1-8'), 'snmp': TextEditingController()})), icon: const Icon(Icons.add), label: const Text('Tambah OLT')),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('SIMPAN'))],
     )));
     if (hasil == null) return;
-    final olts = daftar.where((o) => (o['ip'] as TextEditingController).text.trim().isNotEmpty).map((o) => {'jenis': o['jenis'] as String, 'ip': (o['ip'] as TextEditingController).text.trim(), 'pass': (o['pass'] as TextEditingController).text, 'pon': (o['pon'] as TextEditingController).text.trim()}).toList();
+    final olts = daftar.where((o) => (o['ip'] as TextEditingController).text.trim().isNotEmpty).map((o) => {'jenis': o['jenis'] as String, 'ip': (o['ip'] as TextEditingController).text.trim(), 'pass': (o['pass'] as TextEditingController).text, 'pon': (o['pon'] as TextEditingController).text.trim(), 'snmp': (o['snmp'] as TextEditingController).text.trim()}).toList();
     servers[selected] = {...s, 'olts': jsonEncode(olts)};
     await saveServers();
     muatRedaman();
   }
   String macBersih(String m) => m.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
-  Future<Map<String, String>> snmpRx(String ip, String community, [int kolom = 10]) async {
+  Future<Map<String, String>> snmpRx(String ip, String community, [int kolom = 10, int snmpPort = 161]) async {
     List<int> len(int n) => n < 128 ? [n] : [0x81, n];
     List<int> tlv(int tag, List<int> isi) => [tag, ...len(isi.length), ...isi];
     List<int> oidBytes(List<int> o) {
@@ -173,7 +175,7 @@ class _HomePageState extends State<HomePage> {
         final paket = tlv(0x30, [...intBytes(1), ...tlv(0x04, latin1.encode(community)), ...pdu]);
         final penunggu = Completer<List<int>>();
         final sub = udp.listen((e) { if (e == RawSocketEvent.read) { final dg = udp.receive(); if (dg != null && !penunggu.isCompleted) penunggu.complete(dg.data); } });
-        udp.send(paket, InternetAddress(ip), 161);
+        udp.send(paket, InternetAddress(ip), snmpPort);
         final jawab = await penunggu.future.timeout(const Duration(seconds: 5));
         await sub.cancel();
         final luar = baca(jawab, 0)[1] as List<int>; var pos = 0;
@@ -206,14 +208,15 @@ class _HomePageState extends State<HomePage> {
   Future<Map<String, String>> muatZte(Map<String, String> s, Map<String, String> olt) async {
     final ip = (olt['ip'] ?? '').trim();
     if (ip.isEmpty) return {};
+    final snmpPort = int.tryParse(olt['snmp'] ?? '') ?? 161;
     final kunciCache = 'macOnu_${s['name']}_$ip';
     try {
       final prefs = await SharedPreferences.getInstance();
       final cache = prefs.getString(kunciCache) ?? prefs.getString('macOnu_${s['name']}');
       if (cache != null) {
         final peta = Map<String, String>.from(jsonDecode(cache));
-        final rx = await snmpRx(ip.split(':').first, 'public');
-        final suhu = await snmpRx(ip.split(':').first, 'public', 6);
+        final rx = await snmpRx(ip.split(':').first, 'public', 10, snmpPort);
+        final suhu = await snmpRx(ip.split(':').first, 'public', 6, snmpPort);
         final hasil = <String, String>{};
         peta.forEach((mac, kunci) { if (rx[kunci] != null) hasil[mac] = '${rx[kunci]}|ZTE $ip $kunci|${suhu[kunci] ?? '-'}'; });
         if (hasil.isNotEmpty) return hasil;
@@ -232,8 +235,8 @@ class _HomePageState extends State<HomePage> {
     await kirim(olt['pass'] ?? '', 1200);
     await kirim('terminal length 0', 500);
     for (var p = awal; p <= akhir; p++) {
-      await kirim('sho mac gpon olt gpon-olt_$slot/$p', 2500);
-      await kirim('sho pon pow onu-rx gpon-olt_$slot/$p', 2500);
+      await kirim('sho mac gpon olt gpon-olt_$slot/$p', 1500);
+      await kirim('sho pon pow onu-rx gpon-olt_$slot/$p', 1500);
     }
     socket.destroy();
     final rxPerOnu = <String, String>{};
@@ -267,7 +270,7 @@ class _HomePageState extends State<HomePage> {
       for (var onu = 1; onu <= 64; onu++) {
         socket.add(latin1.encode('show link mac-address 1/$p:$onu\r\nshow optical-ddm onu 0/1/$p:$onu\r\n'));
         await socket.flush();
-        await Future.delayed(const Duration(milliseconds: 60));
+        await Future.delayed(const Duration(milliseconds: 25));
       }
     }
     await Future.delayed(const Duration(seconds: 3));
@@ -297,15 +300,18 @@ class _HomePageState extends State<HomePage> {
     final s = servers[selected];
     final olts = daftarOlt(s);
     if (olts.isEmpty) return;
+    if (mounted) setState(() => status = 'Mengambil ${olts.length} OLT barengan...');
     final gabung = <String, String>{};
     var pesan = '';
-    for (var i = 0; i < olts.length; i++) {
-      if (mounted) setState(() => status = 'Mengambil OLT ${i + 1}/${olts.length}: ${olts[i]['jenis']} ${olts[i]['ip']}...');
+    var rampung = 0;
+    await Future.wait(olts.map((olt) async {
       try {
-        gabung.addAll(olts[i]['jenis'] == 'Hioso' ? await muatHioso(olts[i]) : await muatZte(s, olts[i]));
-      } catch (e) { pesan += ' ${olts[i]['jenis']} ${olts[i]['ip']} gagal: $e'; }
-      if (mounted) setState(() => redamanMac = Map.from(gabung));
-    }
+        final hasil = olt['jenis'] == 'Hioso' ? await muatHioso(olt) : await muatZte(s, olt);
+        gabung.addAll(hasil);
+      } catch (e) { pesan += ' ${olt['jenis']} ${olt['ip']} gagal: $e'; }
+      rampung++;
+      if (mounted) setState(() { redamanMac = Map.from(gabung); status = 'OLT rampung $rampung/${olts.length}, ketemu ${gabung.length} ONU...'; });
+    }));
     if (!mounted) return;
     setState(() { redamanMac = gabung; status = 'Terhubung, ${olts.length} OLT, redaman ketemu ${gabung.length} ONU$pesan'; });
   }
