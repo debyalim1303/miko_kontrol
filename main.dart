@@ -99,9 +99,9 @@ class _HomePageState extends State<HomePage> {
       TextField(controller: remote, decoration: const InputDecoration(labelText: 'IP Remote Pelanggan', hintText: '103.76.109.143:18080')),
       const Padding(padding: EdgeInsets.only(top: 16), child: Text('OLT pertama (kosongkan jika tidak ada, bisa tambah lagi di Setting OLT)', style: TextStyle(fontWeight: FontWeight.bold))),
       DropdownButtonFormField<String>(value: jenis, decoration: const InputDecoration(labelText: 'Jenis OLT'), items: const [DropdownMenuItem(value: 'ZTE', child: Text('ZTE GPON')), DropdownMenuItem(value: 'Hioso', child: Text('Hioso EPON'))], onChanged: (v) => setDialog(() { jenis = v ?? 'ZTE'; oltPon.text = jenis == 'ZTE' ? '1/3/1-8' : '1-2'; })),
-      TextField(controller: oltIp, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '192.168.1.10')),
+      TextField(controller: oltIp, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '103.76.109.143:2323')),
       TextField(controller: oltPass, obscureText: true, decoration: InputDecoration(labelText: jenis == 'ZTE' ? 'Password OLT (user: zte)' : 'Password OLT (user: root)')),
-      TextField(controller: oltPon, decoration: InputDecoration(labelText: 'Port PON', hintText: jenis == 'ZTE' ? '1/3/1-8' : '1-2')),
+      TextField(controller: oltPon, decoration: InputDecoration(labelText: 'Port PON', hintText: jenis == 'ZTE' ? '1/3/1-8,1/4/1-8' : '1-2')),
       if (jenis == 'ZTE') TextField(controller: oltSnmp, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port SNMP (kosong = 161)', hintText: '16101')),
     ])), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('LOGIN DAN SIMPAN'))])));
     if (hasil == null || nama.text.trim().isEmpty) return;
@@ -123,9 +123,9 @@ class _HomePageState extends State<HomePage> {
         for (var i = 0; i < daftar.length; i++) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           Row(children: [Expanded(child: Text('OLT ${i + 1}', style: const TextStyle(fontWeight: FontWeight.bold))), IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () => setDialog(() => daftar.removeAt(i)))]),
           DropdownButtonFormField<String>(value: daftar[i]['jenis'] as String, decoration: const InputDecoration(labelText: 'Jenis OLT'), items: const [DropdownMenuItem(value: 'ZTE', child: Text('ZTE GPON')), DropdownMenuItem(value: 'Hioso', child: Text('Hioso EPON'))], onChanged: (v) => setDialog(() { daftar[i]['jenis'] = v ?? 'ZTE'; (daftar[i]['pon'] as TextEditingController).text = v == 'ZTE' ? '1/3/1-8' : '1-2'; })),
-          TextField(controller: daftar[i]['ip'] as TextEditingController, decoration: const InputDecoration(labelText: 'IP OLT')),
+          TextField(controller: daftar[i]['ip'] as TextEditingController, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '103.76.109.143:2323')),
           TextField(controller: daftar[i]['pass'] as TextEditingController, obscureText: true, decoration: InputDecoration(labelText: daftar[i]['jenis'] == 'ZTE' ? 'Password (user: zte)' : 'Password (user: root)')),
-          TextField(controller: daftar[i]['pon'] as TextEditingController, decoration: InputDecoration(labelText: 'Port PON', hintText: daftar[i]['jenis'] == 'ZTE' ? '1/3/1-8' : '1-2')),
+          TextField(controller: daftar[i]['pon'] as TextEditingController, decoration: InputDecoration(labelText: 'Port PON', hintText: daftar[i]['jenis'] == 'ZTE' ? '1/3/1-8,1/4/1-8' : '1-2')),
           if (daftar[i]['jenis'] == 'ZTE') TextField(controller: daftar[i]['snmp'] as TextEditingController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port SNMP (kosong = 161)', hintText: '16101')),
         ]))),
         const SizedBox(height: 8),
@@ -222,10 +222,13 @@ class _HomePageState extends State<HomePage> {
         if (hasil.isNotEmpty) return hasil;
       }
     } catch (_) {}
-    final m = RegExp(r'^(\d+)/(\d+)/(\d+)(?:-(\d+))?$').firstMatch((olt['pon'] ?? '1/3/1-8').trim());
-    if (m == null) throw Exception('Format PON ZTE $ip salah, contoh 1/3/1-8');
-    final slot = '${m.group(1)}/${m.group(2)}';
-    final awal = int.parse(m.group(3)!), akhir = int.parse(m.group(4) ?? m.group(3)!);
+    final daftarPon = <String>[];
+    for (final bagian in (olt['pon'] ?? '1/3/1-8').split(',')) {
+      final m = RegExp(r'^(\d+)/(\d+)/(\d+)(?:-(\d+))?$').firstMatch(bagian.trim());
+      if (m == null) throw Exception('Format PON ZTE $ip salah, contoh 1/3/1-8,1/4/1-8');
+      final awal = int.parse(m.group(3)!), akhir = int.parse(m.group(4) ?? m.group(3)!);
+      for (var p = awal; p <= akhir; p++) daftarPon.add('${m.group(1)}/${m.group(2)}/$p');
+    }
     final socket = await Socket.connect(ip.split(':').first, ip.contains(':') ? int.parse(ip.split(':')[1]) : 23, timeout: const Duration(seconds: 8));
     var teks = '';
     socket.listen((data) { teks += latin1.decode(data.where((b) => b < 128).toList(), allowInvalid: true); }, onError: (_) {}, onDone: () {});
@@ -234,9 +237,9 @@ class _HomePageState extends State<HomePage> {
     await kirim('zte', 800);
     await kirim(olt['pass'] ?? '', 1200);
     await kirim('terminal length 0', 500);
-    for (var p = awal; p <= akhir; p++) {
-      await kirim('sho mac gpon olt gpon-olt_$slot/$p', 1500);
-      await kirim('sho pon pow onu-rx gpon-olt_$slot/$p', 1500);
+    for (final pon in daftarPon) {
+      await kirim('sho mac gpon olt gpon-olt_$pon', 1500);
+      await kirim('sho pon pow onu-rx gpon-olt_$pon', 1500);
     }
     socket.destroy();
     final rxPerOnu = <String, String>{};
@@ -253,9 +256,13 @@ class _HomePageState extends State<HomePage> {
   Future<Map<String, String>> muatHioso(Map<String, String> olt) async {
     final ip = (olt['ip'] ?? '').trim();
     if (ip.isEmpty) return {};
-    final m = RegExp(r'^(\d+)(?:-(\d+))?$').firstMatch((olt['pon'] ?? '1-2').trim());
-    if (m == null) throw Exception('Format PON Hioso $ip salah, contoh 1-2');
-    final awal = int.parse(m.group(1)!), akhir = int.parse(m.group(2) ?? m.group(1)!);
+    final daftarPon = <int>[];
+    for (final bagian in (olt['pon'] ?? '1-2').split(',')) {
+      final m = RegExp(r'^(\d+)(?:-(\d+))?$').firstMatch(bagian.trim());
+      if (m == null) throw Exception('Format PON Hioso $ip salah, contoh 1-2');
+      final awal = int.parse(m.group(1)!), akhir = int.parse(m.group(2) ?? m.group(1)!);
+      for (var p = awal; p <= akhir; p++) daftarPon.add(p);
+    }
     final socket = await Socket.connect(ip.split(':').first, ip.contains(':') ? int.parse(ip.split(':')[1]) : 23, timeout: const Duration(seconds: 8));
     var teks = '';
     socket.listen((data) { teks += latin1.decode(data.where((b) => b < 128).toList(), allowInvalid: true); }, onError: (_) {}, onDone: () {});
@@ -266,7 +273,7 @@ class _HomePageState extends State<HomePage> {
     await kirim('enable', 600);
     await kirim('configure terminal', 600);
     await kirim('epon', 600);
-    for (var p = awal; p <= akhir; p++) {
+    for (final p in daftarPon) {
       for (var onu = 1; onu <= 64; onu++) {
         socket.add(latin1.encode('show link mac-address 1/$p:$onu\r\nshow optical-ddm onu 0/1/$p:$onu\r\n'));
         await socket.flush();
