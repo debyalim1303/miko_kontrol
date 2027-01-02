@@ -297,7 +297,9 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         redamanMac = hasil;
         final bt = teks.replaceAll(RegExp(r'\s+'), ' ');
-         status = 'ONU ${hasil.length}: ${bt.length > 400 ? bt.substring(bt.length - 400) : bt}';
+final i = bt.toLowerCase().indexOf('sho mac');
+final potong = i < 0 ? bt : bt.substring(i);
+status = 'ONU ${hasil.length}: ${potong.length > 400 ? potong.substring(0, 400) : potong}';
       });
     } catch (e) {
       if (!mounted) return;
