@@ -168,11 +168,128 @@ class _HomePageState extends State<HomePage> {
     muatRedaman();
   }
   String macBersih(String m) => m.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
+  Future<Map<String, String>> snmpRx(String ip, String community) async {
+  List<int> len(int n) => n < 128 ? [n] : [0x81, n];
+  List<int> tlv(int tag, List<int> isi) => [tag, ...len(isi.length), ...isi];
+  List<int> oidBytes(List<int> o) {
+    final b = <int>[o[0] * 40 + o[1]];
+    for (final v in o.skip(2)) {
+      final t = <int>[v & 0x7f];
+      var x = v >> 7;
+      while (x > 0) { t.insert(0, (x & 0x7f) | 0x80); x >>= 7; }
+      b.addAll(t);
+    }
+    return tlv(0x06, b);
+  }
+  List<int> intBytes(int v) {
+    final b = <int>[];
+    var x = v;
+    do { b.insert(0, x & 0xff); x >>= 8; } while (x > 0);
+    if (b[0] & 0x80 != 0) b.insert(0, 0);
+    return tlv(0x02, b);
+  }
+  // baca TLV: [tag, isi, totalPanjang]
+  List<dynamic> baca(List<int> d, int pos) {
+    final tag = d[pos];
+    var p = pos + 1;
+    var n = d[p++];
+    if (n & 0x80 != 0) {
+      final k = n & 0x7f;
+      n = 0;
+      for (var i = 0; i < k; i++) n = (n << 8) | d[p++];
+    }
+    return [tag, d.sublist(p, p + n), p + n - pos];
+  }
+  List<int> oidBaca(List<int> b) {
+    final o = <int>[b[0] ~/ 40, b[0] % 40];
+    var v = 0;
+    for (final c in b.skip(1)) {
+      v = (v << 7) | (c & 0x7f);
+      if (c & 0x80 == 0) { o.add(v); v = 0; }
+    }
+    return o;
+  }
+  const dasar = [1,3,6,1,4,1,3902,1012,3,50,12,1,1,10];
+  final hasil = <String, String>{};
+  final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+  var sekarang = dasar;
+  var id = 1;
+  try {
+    while (true) {
+      final vb = tlv(0x30, [...oidBytes(sekarang), 0x05, 0x00]);
+      final pdu = tlv(0xa5, [...intBytes(id++), ...intBytes(0), ...intBytes(50), ...tlv(0x30, vb)]);
+      final paket = tlv(0x30, [...intBytes(1), ...tlv(0x04, latin1.encode(community)), ...pdu]);
+      final penunggu = Completer<List<int>>();
+      final sub = udp.listen((e) {
+        if (e == RawSocketEvent.read) {
+          final dg = udp.receive();
+          if (dg != null && !penunggu.isCompleted) penunggu.complete(dg.data);
+        }
+      });
+      udp.send(paket, InternetAddress(ip), 161);
+      final jawab = await penunggu.future.timeout(const Duration(seconds: 5));
+      await sub.cancel();
+      final luar = baca(jawab, 0)[1] as List<int>;
+      var pos = 0;
+      pos += baca(luar, pos)[2] as int; // version
+      pos += baca(luar, pos)[2] as int; // community
+      final pduIsi = baca(luar, pos)[1] as List<int>;
+      pos = 0;
+      pos += baca(pduIsi, pos)[2] as int; // request-id
+      pos += baca(pduIsi, pos)[2] as int; // error-status
+      pos += baca(pduIsi, pos)[2] as int; // error-index
+      final daftar = baca(pduIsi, pos)[1] as List<int>;
+      pos = 0;
+      var maju = false;
+      while (pos < daftar.length) {
+        final satu = baca(daftar, pos);
+        pos += satu[2] as int;
+        final isi = satu[1] as List<int>;
+        final o = baca(isi, 0);
+        final oid = oidBaca(o[1] as List<int>);
+        final nilai = baca(isi, o[2] as int);
+        if (oid.length != dasar.length + 2 || oid.sublist(0, dasar.length).join('.') != dasar.join('.')) return hasil;
+        sekarang = oid;
+        maju = true;
+        if (nilai[0] == 0x82) return hasil;
+        var raw = 0;
+        for (final c in nilai[1] as List<int>) raw = (raw << 8) | c;
+        if (raw == 0 || raw == 65535) continue;
+        final ifIndex = oid[dasar.length];
+        final kunci = '${(ifIndex >> 16) & 0xff}/${(ifIndex >> 8) & 0xff}/${ifIndex & 0xff}:${oid.last}';
+        hasil[kunci] = (-30 + raw * 0.002).toStringAsFixed(3);
+      }
+      if (!maju) return hasil;
+    }
+  } finally {
+    udp.close();
+  }
+}
   Future<void> muatRedaman() async {
     if (servers.isEmpty) return;
     final s = servers[selected];
     final ip = (s['oltIp'] ?? '').trim();
     if (ip.isEmpty) return;
+    try {
+  final prefs = await SharedPreferences.getInstance();
+  final cache = prefs.getString('macOnu_${s['name']}');
+  if (cache != null) {
+    final peta = Map<String, String>.from(jsonDecode(cache));
+    final rx = await snmpRx(ip.split(':').first, 'public');
+    final hasil = <String, String>{};
+    peta.forEach((mac, kunci) {
+      if (rx[kunci] != null) hasil[mac] = '${rx[kunci]}|$kunci';
+    });
+    if (hasil.isNotEmpty) {
+      if (!mounted) return;
+      setState(() {
+        redamanMac = hasil;
+        status = 'Terhubung, redaman SNMP ${hasil.length} ONU';
+      });
+      return;
+    }
+  }
+} catch (_) {}
     setState(() => status = 'Mengambil redaman OLT...');
     try {
       final pon = (s['oltPon'] ?? '1/3/2-8').trim();
@@ -213,6 +330,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         redamanMac = hasil;
+        SharedPreferences.getInstance().then((p) => p.setString('macOnu_${s['name']}', jsonEncode({for (final e in hasil.entries) e.key: e.value.split('|')[1]})));
         status = 'Terhubung, redaman ketemu ${hasil.length} ONU';
       });
     } catch (e) {
