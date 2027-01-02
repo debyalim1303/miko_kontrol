@@ -11,10 +11,7 @@ String lamaMati(Map s) {
   DateTime? d = DateTime.tryParse(t.replaceAll('/', '-'));
   if (d == null) {
     final p = t.split(RegExp(r'[/ :]+'));
-    if (p.length >= 6) {
-      d = DateTime(int.parse(p[2]), bln[p[0].toLowerCase()] ?? 1,
-          int.parse(p[1]), int.parse(p[3]), int.parse(p[4]), int.parse(p[5]));
-    }
+    if (p.length >= 6) d = DateTime(int.parse(p[2]), bln[p[0].toLowerCase()] ?? 1, int.parse(p[1]), int.parse(p[3]), int.parse(p[4]), int.parse(p[5]));
   }
   if (d == null) return 'Mati sejak $t';
   var x = DateTime.now().difference(d).inSeconds;
@@ -26,14 +23,7 @@ void main() => runApp(const MikoApp());
 class MikoApp extends StatelessWidget {
   const MikoApp({super.key});
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Miko Kontrol',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      home: const HomePage(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(debugShowCheckedModeBanner: false, title: 'Miko Kontrol', theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true), home: const HomePage());
 }
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -49,18 +39,14 @@ class _HomePageState extends State<HomePage> {
   final modemPortCtrl = TextEditingController(text: '80');
   List<Map<String, String>> servers = [];
   int selected = 0;
-  bool loading = false;
-  bool showActive = false;
-  bool showInactive = false;
+  bool loading = false, showActive = false, showInactive = false;
   bool? pakaiApiLama;
   String status = 'Pilih MikroTik di atas';
   Map<String, dynamic>? resource;
-  List<dynamic> active = [];
-  List<dynamic> secrets = [];
+  List<dynamic> active = [], secrets = [];
   Map<String, int> putusCount = {};
   Map<String, String> redamanMac = {};
-  String? remoteId;
-  String? remoteUser;
+  String? remoteId, remoteUser;
   Timer? remoteTimer;
   String get host => ipCtrl.text.trim().split(':').first;
   int get port => int.tryParse(portCtrl.text.trim()) ?? 88;
@@ -79,17 +65,7 @@ class _HomePageState extends State<HomePage> {
     if (servers.isEmpty) return;
     final p = ipCtrl.text.trim().split(':');
     if (p.length > 1) { ipCtrl.text = p[0]; portCtrl.text = p[1]; }
-    servers[selected] = {
-      ...servers[selected],
-      'name': servers[selected]['name']!,
-      'ip': ipCtrl.text.trim(),
-      'port': portCtrl.text.trim(),
-      'user': userCtrl.text.trim(),
-      'pass': passCtrl.text,
-      'remote': servers[selected]['remote'] ?? '',
-      'saved': servers[selected]['saved'] ?? '1',
-      'api': pakaiApiLama == null ? (servers[selected]['api'] ?? '0') : (pakaiApiLama! ? '1' : '0'),
-    };
+    servers[selected] = {...servers[selected], 'name': servers[selected]['name']!, 'ip': ipCtrl.text.trim(), 'port': portCtrl.text.trim(), 'user': userCtrl.text.trim(), 'pass': passCtrl.text, 'remote': servers[selected]['remote'] ?? '', 'saved': servers[selected]['saved'] ?? '1', 'api': pakaiApiLama == null ? (servers[selected]['api'] ?? '0') : (pakaiApiLama! ? '1' : '0')};
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('servers', jsonEncode(servers.where((e) => e['saved'] != '0').toList()));
   }
@@ -108,29 +84,14 @@ class _HomePageState extends State<HomePage> {
     if (autoConnect && ipCtrl.text.isNotEmpty && passCtrl.text.isNotEmpty) connect();
   }
   Future<void> tambahMikrotik() async {
-    final nama = TextEditingController();
-    final ip = TextEditingController();
-    final portBaru = TextEditingController(text: '88');
-    final user = TextEditingController(text: 'kontrol');
-    final pass = TextEditingController();
-    final remote = TextEditingController();
-    final hasil = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah MikroTik'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nama, decoration: const InputDecoration(labelText: 'Login Via (nama MikroTik)')),
-          TextField(controller: ip, decoration: const InputDecoration(labelText: 'IP Address port')),
-          TextField(controller: user, decoration: const InputDecoration(labelText: 'User')),
-          TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
-          TextField(controller: remote, decoration: const InputDecoration(labelText: 'IP Remote Pelanggan', hintText: '103.76.109.143:18080')),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('LOGIN DAN SIMPAN')),
-        ],
-      ),
-    );
+    final nama = TextEditingController(), ip = TextEditingController(), portBaru = TextEditingController(text: '88'), user = TextEditingController(text: 'kontrol'), pass = TextEditingController(), remote = TextEditingController();
+    final hasil = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Tambah MikroTik'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(controller: nama, decoration: const InputDecoration(labelText: 'Login Via (nama MikroTik)')),
+      TextField(controller: ip, decoration: const InputDecoration(labelText: 'IP Address port')),
+      TextField(controller: user, decoration: const InputDecoration(labelText: 'User')),
+      TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
+      TextField(controller: remote, decoration: const InputDecoration(labelText: 'IP Remote Pelanggan', hintText: '103.76.109.143:18080')),
+    ])), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('LOGIN DAN SIMPAN'))]));
     if (hasil == null || nama.text.trim().isEmpty) return;
     final q = ip.text.trim().split(':');
     if (q.length > 1) { ip.text = q[0]; portBaru.text = q[1]; }
@@ -142,172 +103,122 @@ class _HomePageState extends State<HomePage> {
   Future<void> settingOlt() async {
     if (servers.isEmpty) return;
     final s = servers[selected];
-    final ip = TextEditingController(text: s['oltIp'] ?? '');
-    final user = TextEditingController(text: s['oltUser'] ?? 'zte');
-    final pass = TextEditingController(text: s['oltPass'] ?? '');
-    final pon = TextEditingController(text: s['oltPon'] ?? '1/3/2-8');
-    final hasil = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Setting OLT'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: ip, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '192.168.1.10')),
-          TextField(controller: user, decoration: const InputDecoration(labelText: 'User OLT')),
-          TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password OLT')),
-          TextField(controller: pon, decoration: const InputDecoration(labelText: 'Port PON', hintText: '1/3/2-8')),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('SIMPAN')),
-        ],
-      ),
-    );
+    final ip = TextEditingController(text: s['oltIp'] ?? ''), user = TextEditingController(text: s['oltUser'] ?? 'zte'), pass = TextEditingController(text: s['oltPass'] ?? ''), pon = TextEditingController(text: s['oltPon'] ?? '1/3/2-8');
+    final hasil = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Setting OLT'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(controller: ip, decoration: const InputDecoration(labelText: 'IP OLT', hintText: '192.168.1.10')),
+      TextField(controller: user, decoration: const InputDecoration(labelText: 'User OLT')),
+      TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password OLT')),
+      TextField(controller: pon, decoration: const InputDecoration(labelText: 'Port PON', hintText: '1/3/2-8')),
+    ])), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, 'simpan'), child: const Text('SIMPAN'))]));
     if (hasil == null) return;
     servers[selected] = {...s, 'oltIp': ip.text.trim(), 'oltUser': user.text.trim(), 'oltPass': pass.text, 'oltPon': pon.text.trim()};
     await saveServers();
     muatRedaman();
   }
   String macBersih(String m) => m.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
-  Future<Map<String, String>> snmpRx(String ip, String community) async {
-  List<int> len(int n) => n < 128 ? [n] : [0x81, n];
-  List<int> tlv(int tag, List<int> isi) => [tag, ...len(isi.length), ...isi];
-  List<int> oidBytes(List<int> o) {
-    final b = <int>[o[0] * 40 + o[1]];
-    for (final v in o.skip(2)) {
-      final t = <int>[v & 0x7f];
-      var x = v >> 7;
-      while (x > 0) { t.insert(0, (x & 0x7f) | 0x80); x >>= 7; }
-      b.addAll(t);
-    }
-    return tlv(0x06, b);
-  }
-  List<int> intBytes(int v) {
-    final b = <int>[];
-    var x = v;
-    do { b.insert(0, x & 0xff); x >>= 8; } while (x > 0);
-    if (b[0] & 0x80 != 0) b.insert(0, 0);
-    return tlv(0x02, b);
-  }
-  // baca TLV: [tag, isi, totalPanjang]
-  List<dynamic> baca(List<int> d, int pos) {
-    final tag = d[pos];
-    var p = pos + 1;
-    var n = d[p++];
-    if (n & 0x80 != 0) {
-      final k = n & 0x7f;
-      n = 0;
-      for (var i = 0; i < k; i++) n = (n << 8) | d[p++];
-    }
-    return [tag, d.sublist(p, p + n), p + n - pos];
-  }
-  List<int> oidBaca(List<int> b) {
-    final o = <int>[b[0] ~/ 40, b[0] % 40];
-    var v = 0;
-    for (final c in b.skip(1)) {
-      v = (v << 7) | (c & 0x7f);
-      if (c & 0x80 == 0) { o.add(v); v = 0; }
-    }
-    return o;
-  }
-  const dasar = [1,3,6,1,4,1,3902,1012,3,50,12,1,1,10];
-  final hasil = <String, String>{};
-  final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-  var sekarang = dasar;
-  var id = 1;
-  try {
-    while (true) {
-      final vb = tlv(0x30, [...oidBytes(sekarang), 0x05, 0x00]);
-      final pdu = tlv(0xa5, [...intBytes(id++), ...intBytes(0), ...intBytes(50), ...tlv(0x30, vb)]);
-      final paket = tlv(0x30, [...intBytes(1), ...tlv(0x04, latin1.encode(community)), ...pdu]);
-      final penunggu = Completer<List<int>>();
-      final sub = udp.listen((e) {
-        if (e == RawSocketEvent.read) {
-          final dg = udp.receive();
-          if (dg != null && !penunggu.isCompleted) penunggu.complete(dg.data);
-        }
-      });
-      udp.send(paket, InternetAddress(ip), 161);
-      final jawab = await penunggu.future.timeout(const Duration(seconds: 5));
-      await sub.cancel();
-      final luar = baca(jawab, 0)[1] as List<int>;
-      var pos = 0;
-      pos += baca(luar, pos)[2] as int; // version
-      pos += baca(luar, pos)[2] as int; // community
-      final pduIsi = baca(luar, pos)[1] as List<int>;
-      pos = 0;
-      pos += baca(pduIsi, pos)[2] as int; // request-id
-      pos += baca(pduIsi, pos)[2] as int; // error-status
-      pos += baca(pduIsi, pos)[2] as int; // error-index
-      final daftar = baca(pduIsi, pos)[1] as List<int>;
-      pos = 0;
-      var maju = false;
-      while (pos < daftar.length) {
-        final satu = baca(daftar, pos);
-        pos += satu[2] as int;
-        final isi = satu[1] as List<int>;
-        final o = baca(isi, 0);
-        final oid = oidBaca(o[1] as List<int>);
-        final nilai = baca(isi, o[2] as int);
-        if (oid.length != dasar.length + 2 || oid.sublist(0, dasar.length).join('.') != dasar.join('.')) return hasil;
-        sekarang = oid;
-        maju = true;
-        if (nilai[0] == 0x82) return hasil;
-        var raw = 0;
-        for (final c in nilai[1] as List<int>) raw = (raw << 8) | c;
-        if (raw == 0 || raw == 65535) continue;
-        final ifIndex = oid[dasar.length];
-        final kunci = '${(ifIndex >> 16) & 0xff}/${(ifIndex >> 8) & 0xff}/${ifIndex & 0xff}:${oid.last}';
-        hasil[kunci] = (-30 + raw * 0.002).toStringAsFixed(3);
+  Future<Map<String, String>> snmpRx(String ip, String community, [int kolom = 10]) async {
+    List<int> len(int n) => n < 128 ? [n] : [0x81, n];
+    List<int> tlv(int tag, List<int> isi) => [tag, ...len(isi.length), ...isi];
+    List<int> oidBytes(List<int> o) {
+      final b = <int>[o[0] * 40 + o[1]];
+      for (final v in o.skip(2)) {
+        final t = <int>[v & 0x7f]; var x = v >> 7;
+        while (x > 0) { t.insert(0, (x & 0x7f) | 0x80); x >>= 7; }
+        b.addAll(t);
       }
-      if (!maju) return hasil;
+      return tlv(0x06, b);
     }
-  } finally {
-    udp.close();
+    List<int> intBytes(int v) {
+      final b = <int>[]; var x = v;
+      do { b.insert(0, x & 0xff); x >>= 8; } while (x > 0);
+      if (b[0] & 0x80 != 0) b.insert(0, 0);
+      return tlv(0x02, b);
+    }
+    List<dynamic> baca(List<int> d, int pos) {
+      final tag = d[pos]; var p = pos + 1; var n = d[p++];
+      if (n & 0x80 != 0) { final k = n & 0x7f; n = 0; for (var i = 0; i < k; i++) n = (n << 8) | d[p++]; }
+      return [tag, d.sublist(p, p + n), p + n - pos];
+    }
+    List<int> oidBaca(List<int> b) {
+      final o = <int>[b[0] ~/ 40, b[0] % 40]; var v = 0;
+      for (final c in b.skip(1)) { v = (v << 7) | (c & 0x7f); if (c & 0x80 == 0) { o.add(v); v = 0; } }
+      return o;
+    }
+    final dasar = [1,3,6,1,4,1,3902,1012,3,50,12,1,1,kolom];
+    final hasil = <String, String>{};
+    final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    var sekarang = dasar; var id = 1;
+    try {
+      while (true) {
+        final vb = tlv(0x30, [...oidBytes(sekarang), 0x05, 0x00]);
+        final pdu = tlv(0xa5, [...intBytes(id++), ...intBytes(0), ...intBytes(50), ...tlv(0x30, vb)]);
+        final paket = tlv(0x30, [...intBytes(1), ...tlv(0x04, latin1.encode(community)), ...pdu]);
+        final penunggu = Completer<List<int>>();
+        final sub = udp.listen((e) { if (e == RawSocketEvent.read) { final dg = udp.receive(); if (dg != null && !penunggu.isCompleted) penunggu.complete(dg.data); } });
+        udp.send(paket, InternetAddress(ip), 161);
+        final jawab = await penunggu.future.timeout(const Duration(seconds: 5));
+        await sub.cancel();
+        final luar = baca(jawab, 0)[1] as List<int>; var pos = 0;
+        pos += baca(luar, pos)[2] as int; pos += baca(luar, pos)[2] as int;
+        final pduIsi = baca(luar, pos)[1] as List<int>; pos = 0;
+        pos += baca(pduIsi, pos)[2] as int; pos += baca(pduIsi, pos)[2] as int; pos += baca(pduIsi, pos)[2] as int;
+        final daftar = baca(pduIsi, pos)[1] as List<int>; pos = 0; var maju = false;
+        while (pos < daftar.length) {
+          final satu = baca(daftar, pos); pos += satu[2] as int;
+          final isi = satu[1] as List<int>; final o = baca(isi, 0);
+          final oid = oidBaca(o[1] as List<int>); final nilai = baca(isi, o[2] as int);
+          if (oid.length != dasar.length + 2 || oid.sublist(0, dasar.length).join('.') != dasar.join('.')) return hasil;
+          sekarang = oid; maju = true;
+          if (nilai[0] == 0x82) return hasil;
+          var raw = 0;
+          for (final c in nilai[1] as List<int>) raw = (raw << 8) | c;
+          if (raw == 0 || raw == 65535) continue;
+          final ifIndex = oid[dasar.length];
+          final kunci = '${(ifIndex >> 16) & 0xff}/${(ifIndex >> 8) & 0xff}/${ifIndex & 0xff}:${oid.last}';
+          if (kolom == 6) {
+            var t = raw > 32767 ? raw - 65536 : raw;
+            var suhu = t >= 10000 ? t / 256 : t >= 1000 ? t / 100 : t >= 200 ? t / 10 : t.toDouble();
+            if (suhu > 0 && suhu < 120) hasil[kunci] = suhu.toStringAsFixed(0);
+          } else {
+            hasil[kunci] = (-30 + raw * 0.002).toStringAsFixed(3);
+          }
+        }
+        if (!maju) return hasil;
+      }
+    } finally { udp.close(); }
   }
-}
   Future<void> muatRedaman() async {
     if (servers.isEmpty) return;
     final s = servers[selected];
     final ip = (s['oltIp'] ?? '').trim();
     if (ip.isEmpty) return;
     try {
-  final prefs = await SharedPreferences.getInstance();
-  final cache = prefs.getString('macOnu_${s['name']}');
-  if (cache != null) {
-    final peta = Map<String, String>.from(jsonDecode(cache));
-    final rx = await snmpRx(ip.split(':').first, 'public');
-    final hasil = <String, String>{};
-    peta.forEach((mac, kunci) {
-      if (rx[kunci] != null) hasil[mac] = '${rx[kunci]}|$kunci';
-    });
-    if (hasil.isNotEmpty) {
-      if (!mounted) return;
-      setState(() {
-        redamanMac = hasil;
-        status = 'Terhubung, redaman SNMP ${hasil.length} ONU';
-      });
-      return;
-    }
-  }
-} catch (_) {}
+      final prefs = await SharedPreferences.getInstance();
+      final cache = prefs.getString('macOnu_${s['name']}');
+      if (cache != null) {
+        final peta = Map<String, String>.from(jsonDecode(cache));
+        final rx = await snmpRx(ip.split(':').first, 'public');
+        final suhu = await snmpRx(ip.split(':').first, 'public', 6);
+        final hasil = <String, String>{};
+        peta.forEach((mac, kunci) { if (rx[kunci] != null) hasil[mac] = '${rx[kunci]}|$kunci|${suhu[kunci] ?? '-'}'; });
+        if (hasil.isNotEmpty) {
+          if (!mounted) return;
+          setState(() { redamanMac = hasil; status = 'Terhubung, redaman SNMP ${hasil.length} ONU'; });
+          return;
+        }
+      }
+    } catch (_) {}
     setState(() => status = 'Mengambil redaman OLT...');
     try {
       final pon = (s['oltPon'] ?? '1/3/2-8').trim();
       final m = RegExp(r'^(\d+)/(\d+)/(\d+)(?:-(\d+))?$').firstMatch(pon);
       if (m == null) throw Exception('Format PON salah, contoh 1/3/2-8');
       final slot = '${m.group(1)}/${m.group(2)}';
-      final awal = int.parse(m.group(3)!);
-      final akhir = int.parse(m.group(4) ?? m.group(3)!);
+      final awal = int.parse(m.group(3)!), akhir = int.parse(m.group(4) ?? m.group(3)!);
       final socket = await Socket.connect(ip.split(':').first, ip.contains(':') ? int.parse(ip.split(':')[1]) : 23, timeout: const Duration(seconds: 8));
       var teks = '';
-      socket.listen((data) {
-        teks += latin1.decode(data.where((b) => b < 128).toList(), allowInvalid: true);
-      }, onError: (_) {}, onDone: () {});
-      Future<void> kirim(String cmd, int tungguMs) async {
-        socket.add(latin1.encode('$cmd\r\n'));
-        await socket.flush();
-        await Future.delayed(Duration(milliseconds: tungguMs));
-      }
+      socket.listen((data) { teks += latin1.decode(data.where((b) => b < 128).toList(), allowInvalid: true); }, onError: (_) {}, onDone: () {});
+      Future<void> kirim(String cmd, int tungguMs) async { socket.add(latin1.encode('$cmd\r\n')); await socket.flush(); await Future.delayed(Duration(milliseconds: tungguMs)); }
       await Future.delayed(const Duration(milliseconds: 800));
       await kirim(s['oltUser'] ?? 'zte', 800);
       await kirim(s['oltPass'] ?? '', 1200);
@@ -318,14 +229,11 @@ class _HomePageState extends State<HomePage> {
       }
       socket.destroy();
       final rxPerOnu = <String, String>{};
-      for (final x in RegExp(r'gpon-onu_(\d+/\d+/\d+):(\d+)\s+(-?[\d.]+)').allMatches(teks)) {
-        rxPerOnu['${x.group(1)}:${x.group(2)}'] = x.group(3)!;
-      }
+      for (final x in RegExp(r'gpon-onu_(\d+/\d+/\d+):(\d+)\s+(-?[\d.]+)').allMatches(teks)) rxPerOnu['${x.group(1)}:${x.group(2)}'] = x.group(3)!;
       final hasil = <String, String>{};
       for (final x in RegExp(r'([0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})\s+\d+\s+Dynamic\s+gpon-onu_(\d+/\d+/\d+):(\d+)').allMatches(teks)) {
-        final kunci = '${x.group(2)}:${x.group(3)}';
-        final rx = rxPerOnu[kunci];
-        if (rx != null) hasil[macBersih(x.group(1)!)] = '$rx|$kunci';
+        final kunci = '${x.group(2)}:${x.group(3)}'; final rx = rxPerOnu[kunci];
+        if (rx != null) hasil[macBersih(x.group(1)!)] = '$rx|$kunci|-';
       }
       if (!mounted) return;
       setState(() {
@@ -340,9 +248,10 @@ class _HomePageState extends State<HomePage> {
   }
   String teksRedaman(dynamic e) {
     final r = redamanMac[macBersih('${e['caller-id'] ?? ''}')];
-    if (r == null) return 'Redaman: -';
+    if (r == null) return 'Redaman: -  •  Suhu: -';
     final p = r.split('|');
-    return 'Redaman: ${p[0]} dBm  (ONU ${p[1]})';
+    final s = p.length > 2 ? p[2] : '-';
+    return 'Redaman: ${p[0]} dBm  •  Suhu: $s°C  (ONU ${p[1]})';
   }
   Color warnaRedaman(dynamic e) {
     final r = redamanMac[macBersih('${e['caller-id'] ?? ''}')];
@@ -355,98 +264,56 @@ class _HomePageState extends State<HomePage> {
   Future<dynamic> api(String method, String path, [Map<String, dynamic>? body]) async {
     if (pakaiApiLama == true) return await apiLama(method, path, body);
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 5);
-      final uri = Uri.parse('http://$host:$port/rest/$path');
-      final req = await client.openUrl(method, uri);
+      final client = HttpClient(); client.connectionTimeout = const Duration(seconds: 5);
+      final req = await client.openUrl(method, Uri.parse('http://$host:$port/rest/$path'));
       req.headers.set(HttpHeaders.authorizationHeader, 'Basic ${base64Encode(utf8.encode('${userCtrl.text.trim()}:${passCtrl.text}'))}');
       req.headers.contentType = ContentType.json;
-      if (body != null) {
-        final bytes = utf8.encode(jsonEncode(body));
-        req.contentLength = bytes.length;
-        req.add(bytes);
-      }
+      if (body != null) { final bytes = utf8.encode(jsonEncode(body)); req.contentLength = bytes.length; req.add(bytes); }
       final res = await req.close().timeout(const Duration(seconds: 10));
-      final text = await res.transform(utf8.decoder).join();
-      client.close();
+      final text = await res.transform(utf8.decoder).join(); client.close();
       if (res.statusCode == 404) { pakaiApiLama = true; return await apiLama(method, path, body); }
       if (res.statusCode >= 400) throw Exception('Error ${res.statusCode}: $text');
       pakaiApiLama = false;
-      if (text.isEmpty) return null;
-      return jsonDecode(text);
+      return text.isEmpty ? null : jsonDecode(text);
     } catch (e) {
       if (pakaiApiLama == false) rethrow;
-      pakaiApiLama = true;
-      saveServers();
+      pakaiApiLama = true; saveServers();
       return await apiLama(method, path, body);
     }
   }
   Future<dynamic> apiLama(String method, String path, [Map<String, dynamic>? body]) async {
     final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
-    final masuk = <int>[];
-    var posisi = 0;
-    final penunggu = <Completer<void>>[];
-    socket.listen((data) {
-      masuk.addAll(data);
-      for (final c in penunggu) { if (!c.isCompleted) c.complete(); }
-      penunggu.clear();
-    }, onError: (_) {}, onDone: () {});
-    Future<void> tunggu(int jumlah) async {
-      while (masuk.length - posisi < jumlah) {
-        final c = Completer<void>();
-        penunggu.add(c);
-        await c.future.timeout(const Duration(seconds: 15));
-      }
-    }
+    final masuk = <int>[]; var posisi = 0; final penunggu = <Completer<void>>[];
+    socket.listen((data) { masuk.addAll(data); for (final c in penunggu) { if (!c.isCompleted) c.complete(); } penunggu.clear(); }, onError: (_) {}, onDone: () {});
+    Future<void> tunggu(int jumlah) async { while (masuk.length - posisi < jumlah) { final c = Completer<void>(); penunggu.add(c); await c.future.timeout(const Duration(seconds: 15)); } }
     Future<String> bacaKata() async {
-      await tunggu(1);
-      var len = masuk[posisi++];
-      if ((len & 0x80) == 0) {
-      } else if ((len & 0xC0) == 0x80) {
-        await tunggu(1);
-        len = ((len & 0x3F) << 8) + masuk[posisi++];
-      } else if ((len & 0xE0) == 0xC0) {
-        await tunggu(2);
-        len = ((len & 0x1F) << 16) + (masuk[posisi] << 8) + masuk[posisi + 1];
-        posisi += 2;
-      } else if ((len & 0xF0) == 0xE0) {
-        await tunggu(3);
-        len = ((len & 0x0F) << 24) + (masuk[posisi] << 16) + (masuk[posisi + 1] << 8) + masuk[posisi + 2];
-        posisi += 3;
-      } else {
-        await tunggu(4);
-        len = (masuk[posisi] << 24) + (masuk[posisi + 1] << 16) + (masuk[posisi + 2] << 8) + masuk[posisi + 3];
-        posisi += 4;
-      }
+      await tunggu(1); var len = masuk[posisi++];
+      if ((len & 0x80) == 0) {} else if ((len & 0xC0) == 0x80) { await tunggu(1); len = ((len & 0x3F) << 8) + masuk[posisi++]; }
+      else if ((len & 0xE0) == 0xC0) { await tunggu(2); len = ((len & 0x1F) << 16) + (masuk[posisi] << 8) + masuk[posisi + 1]; posisi += 2; }
+      else if ((len & 0xF0) == 0xE0) { await tunggu(3); len = ((len & 0x0F) << 24) + (masuk[posisi] << 16) + (masuk[posisi + 1] << 8) + masuk[posisi + 2]; posisi += 3; }
+      else { await tunggu(4); len = (masuk[posisi] << 24) + (masuk[posisi + 1] << 16) + (masuk[posisi + 2] << 8) + masuk[posisi + 3]; posisi += 4; }
       await tunggu(len);
-      final bytes = masuk.sublist(posisi, posisi + len);
-      posisi += len;
+      final bytes = masuk.sublist(posisi, posisi + len); posisi += len;
       if (posisi > 65536) { masuk.removeRange(0, posisi); posisi = 0; }
       return utf8.decode(bytes, allowMalformed: true);
     }
     void kirimKata(String kata) {
-      final bytes = utf8.encode(kata);
-      final len = bytes.length;
-      if (len < 0x80) { socket.add([len]); }
-      else if (len < 0x4000) { socket.add([(len >> 8) | 0x80, len & 0xFF]); }
-      else if (len < 0x200000) { socket.add([(len >> 16) | 0xC0, (len >> 8) & 0xFF, len & 0xFF]); }
-      else { socket.add([(len >> 24) | 0xE0, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]); }
+      final bytes = utf8.encode(kata); final len = bytes.length;
+      if (len < 0x80) socket.add([len]);
+      else if (len < 0x4000) socket.add([(len >> 8) | 0x80, len & 0xFF]);
+      else if (len < 0x200000) socket.add([(len >> 16) | 0xC0, (len >> 8) & 0xFF, len & 0xFF]);
+      else socket.add([(len >> 24) | 0xE0, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
       socket.add(bytes);
     }
-    void kirim(List<String> kata) { for (final k in kata) kirimKata(k); kirimKata(''); }
     Future<List<Map<String, String>>> perintah(List<String> kata) async {
-      kirim(kata);
+      for (final k in kata) kirimKata(k); kirimKata('');
       final hasil = <Map<String, String>>[];
       while (true) {
-        final baris = <String>[];
-        var kata1 = await bacaKata();
+        final baris = <String>[]; var kata1 = await bacaKata();
         while (kata1.isNotEmpty) { baris.add(kata1); kata1 = await bacaKata(); }
         if (baris.isEmpty) continue;
         final peta = <String, String>{};
-        for (final b in baris.skip(1)) {
-          final i = b.indexOf('=', 1);
-          if (i > 0) peta[b.substring(1, i)] = b.substring(i + 1);
-        }
+        for (final b in baris.skip(1)) { final i = b.indexOf('=', 1); if (i > 0) peta[b.substring(1, i)] = b.substring(i + 1); }
         if (baris.first == '!re') hasil.add(peta);
         if (baris.first == '!trap') throw Exception(peta['message'] ?? 'API error');
         if (baris.first == '!done') { if (peta.isNotEmpty) hasil.add(peta); return hasil; }
@@ -460,8 +327,7 @@ class _HomePageState extends State<HomePage> {
         final kata = ['/$bersih/print'];
         if (query.startsWith('.proplist=')) kata.add('=$query');
         final hasil = await perintah(kata);
-        if (bersih == 'system/resource') return hasil.isEmpty ? {} : hasil.first;
-        return hasil;
+        return bersih == 'system/resource' ? (hasil.isEmpty ? {} : hasil.first) : hasil;
       }
       if (method == 'PUT') {
         final kata = ['/$bersih/add'];
@@ -470,8 +336,7 @@ class _HomePageState extends State<HomePage> {
         return {'.id': hasil.isEmpty ? '' : (hasil.first['ret'] ?? '')};
       }
       if (method == 'DELETE') {
-        final potong = bersih.split('/');
-        final id = potong.removeLast();
+        final potong = bersih.split('/'); final id = potong.removeLast();
         await perintah(['/${potong.join('/')}/remove', '=.id=$id']);
         return null;
       }
@@ -485,17 +350,9 @@ class _HomePageState extends State<HomePage> {
       final r = await api('GET', 'system/resource?.proplist=cpu-load,free-memory,total-memory,uptime,version');
       final a = await api('GET', 'ppp/active?.proplist=name,address,uptime,caller-id');
       final s = await api('GET', 'ppp/secret?.proplist=name,disabled,last-logged-out');
-      setState(() {
-        resource = r;
-        active = a is List ? a : [];
-        secrets = s is List ? s : [];
-        status = 'Terhubung ke ${servers[selected]['name']}';
-      });
-      muatLogPutus();
-      muatRedaman();
-    } catch (e) {
-      setState(() => status = 'Gagal: $e');
-    }
+      setState(() { resource = r; active = a is List ? a : []; secrets = s is List ? s : []; status = 'Terhubung ke ${servers[selected]['name']}'; });
+      muatLogPutus(); muatRedaman();
+    } catch (e) { setState(() => status = 'Gagal: $e'); }
     setState(() => loading = false);
   }
   Future<void> muatLogPutus() async {
@@ -503,22 +360,15 @@ class _HomePageState extends State<HomePage> {
       final logs = await api('GET', 'log?.proplist=message');
       if (logs is! List) return;
       final namaSecret = <String>{for (final c in secrets) (c['name'] ?? '').toString()};
-      final counts = <String, int>{};
-      final pola = RegExp(r'pppoe-([^>]+)>');
+      final counts = <String, int>{}; final pola = RegExp(r'pppoe-([^>]+)>');
       for (final l in logs) {
-        final msg = (l['message'] ?? '').toString();
-        final kecil = msg.toLowerCase();
+        final msg = (l['message'] ?? '').toString(); final kecil = msg.toLowerCase();
         if (!kecil.contains('disconnected') && !kecil.contains('terminating')) continue;
-        final m = pola.firstMatch(msg);
-        if (m == null) continue;
-        final name = m.group(1)!;
-        if (namaSecret.contains(name)) counts[name] = (counts[name] ?? 0) + 1;
+        final m = pola.firstMatch(msg); if (m == null) continue;
+        if (namaSecret.contains(m.group(1)!)) counts[m.group(1)!] = (counts[m.group(1)!] ?? 0) + 1;
       }
       if (!mounted) return;
-      setState(() {
-        putusCount = counts;
-        active.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0));
-      });
+      setState(() { putusCount = counts; active.sort((x, y) => (counts[y['name']] ?? 0).compareTo(counts[x['name']] ?? 0)); });
     } catch (_) {}
   }
   int kunciMati(Map s){final t='${s['last-logged-out']??''}'.trim();if(t.isEmpty)return 0;final d=DateTime.tryParse(t.replaceAll('/','-'));if(d!=null)return d.millisecondsSinceEpoch;final p=t.split(RegExp(r'[/ :]+'));const bln={'jan':1,'feb':2,'mar':3,'apr':4,'may':5,'jun':6,'jul':7,'aug':8,'sep':9,'oct':10,'nov':11,'dec':12};if(p.length<6)return 0;return DateTime(int.parse(p[2]),bln[p[0].toLowerCase()]??1,int.parse(p[1]),int.parse(p[3]),int.parse(p[4]),int.parse(p[5])).millisecondsSinceEpoch;}
@@ -536,131 +386,68 @@ class _HomePageState extends State<HomePage> {
     await hapusRemote();
     try {
       final rules = await api('GET', 'ip/firewall/nat?.proplist=.id,comment');
-      if (rules is List) {
-        for (final r in rules) {
-          if ((r['comment'] ?? '').toString().startsWith('MIKO-REMOTE')) {
-            try { await api('DELETE', 'ip/firewall/nat/${r['.id']}'); } catch (_) {}
-          }
-        }
-      }
+      if (rules is List) for (final r in rules) if ((r['comment'] ?? '').toString().startsWith('MIKO-REMOTE')) { try { await api('DELETE', 'ip/firewall/nat/${r['.id']}'); } catch (_) {} }
     } catch (_) {}
     final remotePelanggan = servers.isEmpty ? '' : (servers[selected]['remote'] ?? '');
     final portRemote = remotePelanggan.contains(':') ? remotePelanggan.split(':').last : '18080';
     try {
-      final hasil = await api('PUT', 'ip/firewall/nat', {
-        'chain': 'dstnat', 'action': 'dst-nat', 'protocol': 'tcp',
-        'dst-port': portRemote, 'to-addresses': pelanggan['address'].toString(),
-        'to-ports': modemPortCtrl.text.trim(), 'comment': 'MIKO-REMOTE-${pelanggan['name']}',
-      });
+      final hasil = await api('PUT', 'ip/firewall/nat', {'chain': 'dstnat', 'action': 'dst-nat', 'protocol': 'tcp', 'dst-port': portRemote, 'to-addresses': pelanggan['address'].toString(), 'to-ports': modemPortCtrl.text.trim(), 'comment': 'MIKO-REMOTE-${pelanggan['name']}'});
       setState(() { remoteId = hasil['.id'].toString(); remoteUser = pelanggan['name'].toString(); status = 'Remote aktif: $remoteUser'; });
       remoteTimer = Timer(const Duration(minutes: 10), hapusRemote);
       await launchUrl(Uri.parse('http://$host:$portRemote'), mode: LaunchMode.externalApplication);
-    } catch (e) {
-      setState(() => status = 'Gagal remote: $e');
-    }
+    } catch (e) { setState(() => status = 'Gagal remote: $e'); }
     setState(() => loading = false);
   }
   String gb(dynamic bytes) => ((double.tryParse(bytes.toString()) ?? 0) / 1000000000).toStringAsFixed(1);
-  Widget headerKlik(String judul, int jumlah, Color warna, bool terbuka, VoidCallback onTap) {
-    return Card(child: ListTile(
-      leading: Icon(Icons.circle, color: warna, size: 16),
-      title: Text('$judul ($jumlah)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: warna)),
-      trailing: Icon(terbuka ? Icons.expand_less : Icons.expand_more),
-      onTap: onTap,
-    ));
-  }
+  Widget headerKlik(String judul, int jumlah, Color warna, bool terbuka, VoidCallback onTap) => Card(child: ListTile(leading: Icon(Icons.circle, color: warna, size: 16), title: Text('$judul ($jumlah)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: warna)), trailing: Icon(terbuka ? Icons.expand_less : Icons.expand_more), onTap: onTap));
   Future<void> hapusMikrotik() async {
     if (servers.isEmpty) return;
     final nama = servers[selected]['name'] ?? 'MikroTik ini';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Hapus MikroTik?'),
-        content: Text('Hapus $nama dari daftar?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
-        ],
-      ),
-    );
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Hapus MikroTik?'), content: Text('Hapus $nama dari daftar?'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus'))]));
     if (ok != true) return;
     final dihapus = servers.removeAt(selected);
     if (selected >= servers.length) selected = servers.isEmpty ? 0 : servers.length - 1;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('servers', jsonEncode(servers.where((e) => e['saved'] != '0').toList()));
     setState(() => status = '${dihapus['name']} dihapus');
-    if (servers.isNotEmpty) {
-      pilihServer(selected);
-    } else {
-      setState(() { resource = null; active = []; secrets = []; });
-      ipCtrl.clear(); portCtrl.text = '8728'; userCtrl.clear(); passCtrl.clear();
-    }
+    if (servers.isNotEmpty) pilihServer(selected);
+    else { setState(() { resource = null; active = []; secrets = []; }); ipCtrl.clear(); portCtrl.text = '8728'; userCtrl.clear(); passCtrl.clear(); }
   }
   @override
   Widget build(BuildContext context) {
     final cpu = resource?['cpu-load'] ?? '-';
     final ramPersen = resource == null ? 0.0 : 1 - (double.parse(resource!['free-memory']) / double.parse(resource!['total-memory']));
     final lagiCari = searchCtrl.text.trim().isNotEmpty;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Miko Kontrol')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Wrap(spacing: 8, children: [
-          for (int i = 0; i < servers.length; i++)
-            ChoiceChip(label: Text(servers[i]['name']!), selected: selected == i, onSelected: (_) async { await saveServers(); pilihServer(i); }),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: tambahMikrotik, icon: const Icon(Icons.add), label: const Text('Tambah MikroTik'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: servers.isEmpty ? null : hapusMikrotik, icon: const Icon(Icons.delete), label: const Text('Hapus MikroTik'))),
-        ]),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: servers.isEmpty ? null : settingOlt, icon: const Icon(Icons.settings_input_antenna), label: const Text('Setting OLT (Redaman)')),
-        const SizedBox(height: 12),
-        Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: loading ? null : connect, child: Text(loading ? 'Loading...' : 'CONNECT / REFRESH')),
-        if (resource != null) ...[
-          const SizedBox(height: 16),
-          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CPU: $cpu%', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            LinearProgressIndicator(value: (double.tryParse(cpu.toString()) ?? 0) / 100),
-            const SizedBox(height: 12),
-            Text('RAM terpakai: ${(ramPersen * 100).toStringAsFixed(0)}%  (bebas ${gb(resource!['free-memory'])} GB dari ${gb(resource!['total-memory'])} GB)'),
-            LinearProgressIndicator(value: ramPersen),
-            const SizedBox(height: 8),
-            Text('Uptime: ${resource!['uptime']}   Versi: ${resource!['version']}'),
-          ]))),
-          if (remoteId != null)
-            Card(color: Colors.orange.shade100, child: ListTile(
-              title: Text('Remote aktif: $remoteUser'),
-              subtitle: const Text('NAT otomatis terhapus dalam 10 menit'),
-              trailing: FilledButton(onPressed: hapusRemote, child: const Text('Selesai Remote')),
-            )),
+    return Scaffold(appBar: AppBar(title: const Text('Miko Kontrol')), body: ListView(padding: const EdgeInsets.all(16), children: [
+      Wrap(spacing: 8, children: [for (int i = 0; i < servers.length; i++) ChoiceChip(label: Text(servers[i]['name']!), selected: selected == i, onSelected: (_) async { await saveServers(); pilihServer(i); })]),
+      const SizedBox(height: 8),
+      Row(children: [Expanded(child: OutlinedButton.icon(onPressed: tambahMikrotik, icon: const Icon(Icons.add), label: const Text('Tambah MikroTik'))), const SizedBox(width: 8), Expanded(child: OutlinedButton.icon(onPressed: servers.isEmpty ? null : hapusMikrotik, icon: const Icon(Icons.delete), label: const Text('Hapus MikroTik')))]),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(onPressed: servers.isEmpty ? null : settingOlt, icon: const Icon(Icons.settings_input_antenna), label: const Text('Setting OLT (Redaman)')),
+      const SizedBox(height: 12),
+      Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: loading ? null : connect, child: Text(loading ? 'Loading...' : 'CONNECT / REFRESH')),
+      if (resource != null) ...[
+        const SizedBox(height: 16),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('CPU: $cpu%', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          LinearProgressIndicator(value: (double.tryParse(cpu.toString()) ?? 0) / 100),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(flex: 3, child: TextField(controller: searchCtrl, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Cari pelanggan', border: OutlineInputBorder()))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: modemPortCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port modem', border: OutlineInputBorder()))),
-          ]),
-          const SizedBox(height: 12),
-          headerKlik('PPPoE Aktif', active.length, Colors.green, showActive || lagiCari, () => setState(() => showActive = !showActive)),
-          if (showActive || lagiCari)
-            ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-              leading: Icon(Icons.circle, color: warnaRedaman(e), size: 14),
-              title: Text(e['name'].toString()),
-              subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n${teksRedaman(e)}\nPutus di log: ${putusCount[e['name']] ?? 0} kali'),
-              trailing: FilledButton(onPressed: loading ? null : () => remoteModem(e), child: const Text('Remote')),
-            ))),
-          headerKlik('PPPoE Nonaktif', inactive.length, Colors.red, showInactive || lagiCari, () => setState(() => showInactive = !showInactive)),
-          if (showInactive || lagiCari)
-            ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(
-              leading: const Icon(Icons.circle, color: Colors.red, size: 14),
-              title: Text(e['name'].toString()),
-              subtitle: Text('${lamaMati(e)} •  Putus di log: ${putusCount[e['name']] ?? 0} kali'),
-            ))),
-        ],
-      ]),
-    );
+          Text('RAM terpakai: ${(ramPersen * 100).toStringAsFixed(0)}%  (bebas ${gb(resource!['free-memory'])} GB dari ${gb(resource!['total-memory'])} GB)'),
+          LinearProgressIndicator(value: ramPersen),
+          const SizedBox(height: 8),
+          Text('Uptime: ${resource!['uptime']}   Versi: ${resource!['version']}'),
+        ]))),
+        if (remoteId != null) Card(color: Colors.orange.shade100, child: ListTile(title: Text('Remote aktif: $remoteUser'), subtitle: const Text('NAT otomatis terhapus dalam 10 menit'), trailing: FilledButton(onPressed: hapusRemote, child: const Text('Selesai Remote')))),
+        const SizedBox(height: 12),
+        Row(children: [Expanded(flex: 3, child: TextField(controller: searchCtrl, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Cari pelanggan', border: OutlineInputBorder()))), const SizedBox(width: 8), Expanded(child: TextField(controller: modemPortCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port modem', border: OutlineInputBorder())))]),
+        const SizedBox(height: 12),
+        headerKlik('PPPoE Aktif', active.length, Colors.green, showActive || lagiCari, () => setState(() => showActive = !showActive)),
+        if (showActive || lagiCari) ...active.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(leading: Icon(Icons.circle, color: warnaRedaman(e), size: 14), title: Text(e['name'].toString()), subtitle: Text('IP ${e['address']}  •  online ${e['uptime']}\n${teksRedaman(e)}\nPutus di log: ${putusCount[e['name']] ?? 0} kali'), trailing: FilledButton(onPressed: loading ? null : () => remoteModem(e), child: const Text('Remote'))))),
+        headerKlik('PPPoE Nonaktif', inactive.length, Colors.red, showInactive || lagiCari, () => setState(() => showInactive = !showInactive)),
+        if (showInactive || lagiCari) ...inactive.where((e) => cocok(e['name'].toString())).map((e) => Card(child: ListTile(leading: const Icon(Icons.circle, color: Colors.red, size: 14), title: Text(e['name'].toString()), subtitle: Text('${lamaMati(e)} •  Putus di log: ${putusCount[e['name']] ?? 0} kali')))),
+      ],
+    ]));
   }
 }
