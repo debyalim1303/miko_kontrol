@@ -251,7 +251,7 @@ class _HomePageState extends State<HomePage> {
       final awal = int.parse(m.group(3)!);
       final akhir = int.parse(m.group(4) ?? m.group(3)!);
 
-      final socket = await Socket.connect(ip, 23, timeout: const Duration(seconds: 8));
+      final socket = await Socket.connect(ip.split(':').first, ...
       var teks = '';
       socket.listen((data) {
         final bersih = data.where((b) => b < 128).toList();
